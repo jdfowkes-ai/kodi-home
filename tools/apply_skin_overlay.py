@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.53"
+CUSTOM_ADDON_VERSION = "0.5.54"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -139,11 +139,11 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="18383838">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="10303030">$PARAM[diffuse]</texture>
                             <visible>![$PARAM[selected]]</visible>
                         </control>
                         <control type="image">
-                            <texture colordiffuse="20383838">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="10303030">$PARAM[diffuse]</texture>
                             <visible>$PARAM[selected]</visible>
                         </control>
                         <control type="image">
@@ -188,7 +188,7 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
     block = block.replace('<include content="Object_SelectBox" condition="$PARAM[selected]">', '<include content="Object_SelectBox" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
     block = block.replace('                    <include content="Object_ProgressLine">', '''                    <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <include>Texture_SelectBox_Thin</include>
+                        <texture border="20" colordiffuse="B0D0D0D0">common/selectbox_thin-focus-outlined.png</texture>
                     </control>
                     <include content="Object_ProgressLine">''', 1)
     updated = source[:start] + block + source[end:]

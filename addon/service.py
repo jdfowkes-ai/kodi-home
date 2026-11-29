@@ -60,7 +60,26 @@ def _refresh_app_artwork_cache():
 
 
 
+def _install_video_back_keymap():
+    directory = xbmcvfs.translatePath("special://profile/keymaps")
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "zz_kodihome_video_back.xml")
+    payload = '<keymap><FullscreenVideo><remote><back>Stop</back></remote><keyboard><backspace>Stop</backspace><escape>Stop</escape></keyboard></FullscreenVideo></keymap>'
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as handle:
+            if handle.read() == payload:
+                return
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(payload)
+    xbmc.executebuiltin("ReloadKeymaps")
+
+
 def main():
+    try:
+        _install_video_back_keymap()
+    except Exception as exc:
+        xbmc.log("%s: video back keymap failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
+
     # The service now only refreshes the Apps hub's background artwork cache.
     # Playback is not monitored, and Watchlist entries remain until manually removed.
     monitor = xbmc.Monitor()
@@ -102,7 +121,7 @@ def main():
             # Container.Refresh only refreshes the active media directory, not
             # the skin's cached plugin-backed widget. Recreate the skin controls
             # once, after a launcher return, so the directory is requested again.
-            xbmc.executebuiltin("ReloadSkin", True)
+            xbmc.executebuiltin("Container.Refresh")
             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")

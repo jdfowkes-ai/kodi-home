@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.56"
+CUSTOM_ADDON_VERSION = "0.5.57"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -376,6 +376,33 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     hubs.write_text(source, encoding="utf-8")
 
 
+def apply_home_transition_overlay(skin_root: Path) -> None:
+    """Keep Home vertical movement reversible and avoid outgoing hero overlap."""
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    source = hubs.read_text(encoding="utf-8")
+    for name in ("Hub_Spotlight_Content_Slide", "Hub_Window_Slide_OnSpotlight"):
+        start = source.index('<include name="' + name + '">')
+        end = source.index('</include>', start)
+        block = source[start:end]
+        # Preserve the original timing and movement outside Home.
+        import re
+        def split_animation(match):
+            original = match.group(0)
+            home = original.replace('time="400"', 'time="220"').replace('reversible="false"', 'reversible="true"')
+            home = home.replace('condition="', 'condition="Window.IsActive(home) + ', 1)
+            original = original.replace('condition="', 'condition="!Window.IsActive(home) + ', 1)
+            return original + '\n        ' + home
+        block = re.sub(r'<animation effect="slide"[^>]*>Conditional</animation>', split_animation, block)
+        source = source[:start] + block + source[end:]
+    start = source.index('<include name="Hub_Spotlight_Info">')
+    end = source.index('<include name="Hub_Spotlight_Button">', start)
+    block = source[start:end]
+    block = block.replace('reversible="false">Hidden</animation>', 'reversible="false" condition="!Window.IsActive(home)">Hidden</animation>')
+    source = source[:start] + block + source[end:]
+    ET.fromstring(source)
+    hubs.write_text(source, encoding="utf-8")
+
+
 def apply_native_apps_spotlight(skin_root: Path) -> None:
     hubs = skin_root / "1080i/Includes_Hubs.xml"
     source = hubs.read_text(encoding="utf-8")
@@ -445,6 +472,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_keep_changes_focus_overlay(skin_root)
     apply_app_background_overlay(skin_root)
     apply_native_apps_spotlight(skin_root)
+    apply_home_transition_overlay(skin_root)
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
 

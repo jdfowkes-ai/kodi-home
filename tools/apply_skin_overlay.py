@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.47"
+CUSTOM_ADDON_VERSION = "0.5.48"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -139,11 +139,11 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="10888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="0C888888">$PARAM[diffuse]</texture>
                             <visible>![$PARAM[selected]]</visible>
                         </control>
                         <control type="image">
-                            <texture colordiffuse="20888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="18888888">$PARAM[diffuse]</texture>
                             <visible>$PARAM[selected]</visible>
                         </control>
                         <control type="image">
@@ -366,7 +366,7 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
 def apply_native_apps_spotlight(skin_root: Path) -> None:
     hubs = skin_root / "1080i/Includes_Hubs.xml"
     source = hubs.read_text(encoding="utf-8")
-    active = "Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Title)"
+    active = "Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
     start = source.index('<include name="Hub_Spotlight_Info">')
     end = source.index('</include>\n\n    <include name="Hub_Spotlight_Button">', start)
     block = source[start:end]

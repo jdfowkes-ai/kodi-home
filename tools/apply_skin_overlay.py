@@ -143,7 +143,7 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
                             <texture>$INFO[$PARAM[listitem].Art(clearlogo)]</texture>
-                            <visible>!String.IsEmpty($PARAM[listitem].Art(clearlogo)) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v7/)</visible>
+                            <visible>!String.IsEmpty($PARAM[listitem].Art(clearlogo)) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v8/)</visible>
                         </control>
                         <control type="image">
                             <width>100%</width>
@@ -152,7 +152,7 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
                             <texture>$INFO[$PARAM[listitem].Art(clearlogo)]</texture>
-                            <visible>String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) | String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) | String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v7/)</visible>
+                            <visible>String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) | String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) | String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v8/)</visible>
                         </control>
                         <control type="label">
                             <width>85%</width>

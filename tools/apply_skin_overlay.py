@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.36"
+CUSTOM_ADDON_VERSION = "0.5.37"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -436,8 +436,8 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     if hs < 0 or close_at < 0:
         raise RuntimeError("Could not locate the Arctic Fuse Home spotlight body")
     hero = """                <control type="wraplist" id="308">
-                    <visible>String.IsEqual($PARAM[window],home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
-                    <content>$INFO[Container.ListItem.Property(KodiHome.LiveFeedPath)]</content>
+                    <visible>String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
+                    <content target="videos">$INFO[Container.ListItem.Property(KodiHome.LiveFeedPath)]</content>
                     <autoscroll time="15000">!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) + !System.HasModalDialog</autoscroll>
                     <orientation>horizontal</orientation>
                     <width>1920</width>
@@ -456,7 +456,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
                     <height>1080</height>
                     <aspectratio>scale</aspectratio>
                     <texture background="true">$VAR[AppSpotlight_Background]</texture>
-                    <visible>String.IsEqual($PARAM[window],home) + [!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) | !String.IsEmpty(Container.ListItem.Property(KodiHome.SpotlightBackdrop))]</visible>
+                    <visible>[!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) | !String.IsEmpty(Container.ListItem.Property(KodiHome.SpotlightBackdrop))]</visible>
                     <include>Background_NotVideo</include>
                     <control type="image">
                         <texture colordiffuse="55000000">common/white.png</texture>
@@ -476,7 +476,8 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     window_start = hubs.index('    <include name="Hub_Window">')
     background_marker = '            <include>Hub_Window_Background</include>'
     pos = hubs.index(background_marker, window_start) + len(background_marker)
-    hubs = hubs[:pos] + "\n" + hero + hubs[pos:]
+    hubs = hubs[:pos] + '\n            <include condition="String.IsEqual($PARAM[window],home)">KodiHome_Launcher_Hero</include>\n' + hubs[pos:]
+    hubs = hubs.replace(marker, '    <include name="KodiHome_Launcher_Hero">\n' + hero + '    </include>\n' + marker, 1)
     info_pos = hubs.index('                        <!-- Info Panels -->', window_start)
     hubs = hubs[:info_pos] + '                        <include condition="String.IsEqual($PARAM[window],home)">KodiHome_App_Spotlight_Info</include>\n' + hubs[info_pos:]
     ET.fromstring(hubs)

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.42"
+CUSTOM_ADDON_VERSION = "0.5.43"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -360,7 +360,22 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     block = source[start:end]
     block = block.replace('<visible>$EXP[Hub_Spotlight_Visible_Expression]</visible>', '<visible>[$EXP[Hub_Spotlight_Visible_Expression] | [' + active + ']]</visible>')
     block = block.replace('String.IsEmpty(Window(Home).Property(Background.ShowOverlay))</param>', '[String.IsEmpty(Window(Home).Property(Background.ShowOverlay)) | [' + active + ']]</param>')
-    source = source[:start] + block + source[end:]
+    normal = block.replace('<visible>!$EXP[Exp_InfoDialogs]</visible>', '<visible>!$EXP[Exp_InfoDialogs] + ![' + active + ']</visible>')
+    compact = (
+        '<control type="group"><top>105</top><left>80</left><width>1050</width>'
+        '<visible>[' + active + '] + !$EXP[Exp_InfoDialogs]</visible>'
+        '<control type="image"><width>520</width><height>125</height><aspectratio align="left">keep</aspectratio>'
+        '<texture>$INFO[Container(301).ListItem.Art(clearlogo)]</texture></control>'
+        '<control type="label"><width>1050</width><height>100</height><font>font_main_bold</font>'
+        '<visible>String.IsEmpty(Container(301).ListItem.Art(clearlogo))</visible>'
+        '<label>$INFO[Container(301).ListItem.Title]</label></control>'
+        '<control type="label"><top>135</top><width>1050</width><height>40</height><font>font_main</font>'
+        '<label>$INFO[Container(301).ListItem.Year]$INFO[Container(301).ListItem.Duration,  •  ]$INFO[Container(301).ListItem.Rating,  •  ]</label></control>'
+        '<control type="textbox"><top>180</top><width>1050</width><height>95</height><font>font_main</font>'
+        '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
+        '<label>$INFO[Container(301).ListItem.Plot]</label></control></control>'
+    )
+    source = source[:start] + normal + compact + source[end:]
     start = source.index('<include name="Hub_Combined_Info">')
     pos = source.index('<control type="group">', start) + len('<control type="group">')
     source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]

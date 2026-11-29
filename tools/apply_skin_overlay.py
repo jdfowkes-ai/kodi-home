@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.34"
+CUSTOM_ADDON_VERSION = "0.5.35"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -423,20 +423,11 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
         <value condition="!String.IsEmpty(Window(Home).Property(AppSpotlight.Path)) + !String.IsEmpty(Container(308).ListItem.Art(fanart))">$INFO[Container(308).ListItem.Art(fanart)]</value>
         <value>$INFO[Window(Home).Property(AppSpotlight.Blur)]</value>
     </variable>
-    <variable name="Home_Spotlight_Content">
-        <value condition="!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))">$INFO[Window(Home).Property(AppSpotlight.Path)]</value>
-        <value>$INFO[Skin.String(HomeSwitcher.Home.Spotlight.Path)]</value>
-    </variable>
-    <variable name="Home_Spotlight_Target">
-        <value condition="!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))">videos</value>
-        <value>$INFO[Skin.String(HomeSwitcher.Home.Spotlight.Target)]</value>
-    </variable>
     <include name="KodiHome_App_Spotlight_Info">
         <control type="group">
             <top>280</top>
             <visible>!$EXP[Exp_InfoDialogs]</visible>
             <visible>!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>
-            <visible>String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))</visible>
             <visible>!String.IsEmpty(Container(308).ListItem.Title)</visible>
             <include>Info_Panel_Dimensions</include>
             <include content="Info_Panel">
@@ -473,9 +464,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     hero = """                <control type="wraplist" id="308">
                     <visible>!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>
                     <content>$INFO[Window(Home).Property(AppSpotlight.Path)]</content>
-                    <include content="Defs_AutoScroll">
-                        <param name="condition">!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</param>
-                    </include>
+                    <autoscroll time="15000">!String.IsEmpty(Window(Home).Property(AppSpotlight.Path)) + !System.HasModalDialog</autoscroll>
                     <orientation>horizontal</orientation>
                     <width>1920</width>
                     <height>1080</height>

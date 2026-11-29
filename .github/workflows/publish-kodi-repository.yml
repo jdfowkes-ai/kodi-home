@@ -37,6 +37,13 @@ jobs:
           ref: 4199a3fb1f0f37e4803d94d5238361596298a715
           path: upstream/skin.arctic.fuse.3
 
+      - name: Check out official Skin Variables 2.2.14
+        uses: actions/checkout@v4
+        with:
+          repository: jurialmunkey/script.skinvariables
+          ref: v2.2.14
+          path: upstream/script.skinvariables
+
       - name: Apply the Kodi Home skin overlay
         run: python3 tools/apply_skin_overlay.py upstream/skin.arctic.fuse.3
 

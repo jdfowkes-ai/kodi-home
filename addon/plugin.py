@@ -1342,13 +1342,13 @@ def _hub_tile(group_id, key, label, hubs):
     item.setProperty("KodiHome.SpotlightLabel", label)
     item.setProperty("app_spotlight_logo", logo or "")
     item.addContextMenuItems(_context([
-        ("Shortcut options", _url(action="launcher_context", target=target)),
+        ("Open", target),
             ("Add Android app", _url(action="launcher_add_android", group_id=group_id)),
             ("Add hub", _url(action="hub_add", group_id=group_id)),
         ("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
         ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key)),
     ]))
-    xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=False)
+    xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=True)
 
 
 def _app_group(group_id):
@@ -1428,7 +1428,7 @@ def _app_group(group_id):
             "plot": "",
         })
         item.addContextMenuItems(_context([
-            ("Shortcut options", _url(action="launcher_context", target=target)),
+            ("Open", target),
             ("Add Android app", _url(action="launcher_add_android", group_id=group_id)),
             ("Add hub", _url(action="hub_add", group_id=group_id)),
             ("Rename app", _url(
@@ -1456,7 +1456,7 @@ def _app_group(group_id):
                 package=package_name,
             )),
         ]))
-        xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=False)
+        xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=True)
     _finish()
 
 

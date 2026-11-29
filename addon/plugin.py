@@ -1424,7 +1424,6 @@ def _app_group(group_id):
         item.setProperty("app_spotlight_blur", app_art.get("fanart", ""))
         item.setInfo("video", {
             "title": label,
-            "mediatype": "video",
             "plot": "",
         })
         item.addContextMenuItems(_context([
@@ -1456,7 +1455,7 @@ def _app_group(group_id):
                 package=package_name,
             )),
         ]))
-        xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=True)
+        xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=False)
     _finish()
 
 

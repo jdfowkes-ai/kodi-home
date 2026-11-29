@@ -1210,6 +1210,17 @@ def _migrate_hub_shortcuts(group_id, hubs):
     return STORE.launcher_state(group_id)
 
 
+def _queue_launcher_return(group_id, kind):
+    for control in range(501, 511):
+        if (xbmc.getCondVisibility("Control.HasFocus(%d)" % control)
+                and xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id)):
+            xbmcgui.Window(10000).setProperty("KodiHome.LauncherReturn", json.dumps({
+                "group": group_id, "control": control, "window": xbmcgui.getCurrentWindowId(),
+                "kind": kind, "started": time.time()
+            }))
+            break
+
+
 def _hub_action(params):
     group_id = int(params.get("group_id", 0))
     if not STORE.get_app_group(group_id):
@@ -1238,10 +1249,7 @@ def _hub_action(params):
                 return
             STORE.launcher_state(group_id, "hub:" + key, opened=True)
             xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
-            control = xbmc.getInfoLabel("Window.Property(TMDbHelper.WidgetContainer)")
-            if control.isdigit() and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id):
-                xbmc.executebuiltin("Container.Refresh")
-                xbmc.executebuiltin("SetFocus(%s,0,absolute)" % control)
+            _queue_launcher_return(group_id, "hub")
             xbmc.executebuiltin(HUB_SHORTCUTS[key][1])
             return
         if action == "hub_remove":
@@ -2638,10 +2646,7 @@ def main():
             if group_id and STORE.get_app_group(group_id):
                 STORE.launcher_state(group_id, "app:" + package_name, opened=True)
                 xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
-            control = xbmc.getInfoLabel("Window.Property(TMDbHelper.WidgetContainer)")
-            if control.isdigit() and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id):
-                xbmc.executebuiltin("Container.Refresh")
-                xbmc.executebuiltin("SetFocus(%s,0,absolute)" % control)
+            _queue_launcher_return(group_id, "android")
             xbmc.executebuiltin("StartAndroidActivity(%s)" % package_name)
         else:
             _notify("Invalid Android package name")

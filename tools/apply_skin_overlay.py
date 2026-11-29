@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.69"
+CUSTOM_ADDON_VERSION = "0.5.70"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -507,7 +507,15 @@ def apply_launcher_context_overlay(skin_root: Path) -> None:
     if source.count(marker) != 1:
         raise RuntimeError("Unexpected context dialog")
     active = "String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
+    rows = range(501, 511)
+    checks = [(i, "String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % i) for i in rows]
+    target_actions = "
+".join(
+        '<onload condition="' + check + ' + Integer.IsEqual(Window(Home).Property(TMDbHelper.WidgetContainer),' + str(i) + ')">SetProperty(KodiHome.ContextTarget,$INFO[Container(' + str(i) + ').ListItem.FileNameAndPath],Home)</onload>'
+        for i, check in checks
+    )
     replacement = (
+        '<onload>ClearProperty(KodiHome.ContextTarget,Home)</onload>\n' + target_actions + '\n' +
         '<onload condition="!' + active + '">AlarmClock(Refocus,SetFocus(1001),00:00,silent)</onload>\n'
         '    <onload condition="' + active + '">SetProperty(KodiHome.ContextTarget,$INFO[Container.ListItem.FileNameAndPath],Home)</onload>\n'
         '    <onload condition="!String.IsEmpty(Window(Home).Property(KodiHome.ContextTarget))">AlarmClock(KodiHomeContext,RunPlugin(plugin://plugin.video.kodihome/?action=launcher_context),00:00,silent)</onload>\n'

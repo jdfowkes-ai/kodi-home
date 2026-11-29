@@ -1907,48 +1907,6 @@ def _app_spotlight_seed():
     _finish()
 
 
-def _refresh_app_spotlight():
-    """Refresh the selected app feed once, without re-triggering on focus restore."""
-    home = xbmcgui.Window(10000)
-    feed_path = home.getProperty("AppSpotlight.Path").strip()
-    app_control = home.getProperty("AppSpotlight.AppControl").strip()
-    reload_key = home.getProperty("AppSpotlight.Reload").strip()
-    if not feed_path or not APP_FEED_PATH_RE.fullmatch(feed_path) or not reload_key:
-        return
-    if not re.fullmatch(r"\d{1,6}", app_control) or app_control == "301":
-        xbmc.log("Kodi Home: app Spotlight refresh has no valid Apps row control", xbmc.LOGWARNING)
-        return
-    if home.getProperty("AppSpotlight.Loaded") == reload_key:
-        return
-
-    home.setProperty("AppSpotlight.Refreshing", "true")
-    try:
-        # Container.Update acts on the focused container. Focus the hidden
-        # Spotlight list only after confirming Kodi accepted that focus change.
-        xbmc.executebuiltin("SetFocus(308)", wait=True)
-        if not xbmc.getCondVisibility("Control.HasFocus(308)"):
-            raise RuntimeError("Kodi did not focus the hidden Spotlight list")
-        xbmc.executebuiltin("Container.Update(%s)" % feed_path, wait=True)
-        # Set this before restoring focus. The tile's onfocus handler can run
-        # after SetFocus returns, so this token prevents a second refresh cycle.
-        home.setProperty("AppSpotlight.Loaded", reload_key)
-    except Exception as exc:
-        # Do not retry a failed focus/update every second; retry only when the selected app changes.
-        home.setProperty("AppSpotlight.Loaded", reload_key)
-        xbmc.log("Kodi Home: app Spotlight refresh failed: %s" % exc, xbmc.LOGWARNING)
-    finally:
-        still_selected = (
-            home.getProperty("AppSpotlight.Path") == feed_path
-            and home.getProperty("AppSpotlight.AppControl") == app_control
-            and home.getProperty("AppSpotlight.Reload") == reload_key
-        )
-        if still_selected:
-            try:
-                xbmc.executebuiltin("SetFocus(%s)" % app_control, wait=True)
-            except Exception as exc:
-                xbmc.log("Kodi Home: could not restore Apps row focus: %s" % exc, xbmc.LOGWARNING)
-        home.clearProperty("AppSpotlight.Refreshing")
-
 
 def _edit_app_background_folder(params):
     package_name = params.get("package", "")
@@ -2547,7 +2505,7 @@ def main():
     elif action == "app_library_show":
         _app_library_show(int(params.get("db_id", 0)))
     elif action == "refresh_app_spotlight":
-        _refresh_app_spotlight()
+        pass  # Compatibility with older installed skins; never steal focus.
     elif action == "app_youtube_feed":
         _use_youtube_public_feed(params)
     elif action == "app_iplayer_feed":

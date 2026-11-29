@@ -389,7 +389,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
             raise RuntimeError("Could not locate %s for app info isolation" % include_name)
         info_block = hubs[include_start:include_end]
         control_marker = "        <control type=\"group\">"
-        guard = "            <visible>String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>\n"
+        guard = "            <visible>String.IsEmpty(Window(Home).Property(AppSpotlight.AppControl))</visible>\n"
         if guard.strip() in info_block:
             raise RuntimeError("%s already has the app info guard" % include_name)
         if info_block.count(control_marker) < 1:
@@ -461,23 +461,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
             </include>"""
     if hubs.count(generic) != 1:
         raise RuntimeError("Home spotlight list block mismatch")
-    home = """<include content="Hub_Spotlight_List" condition="$PARAM[spotlight] + String.IsEqual($PARAM[window],home)">
-                <param name="window">Home</param>
-                <param name="content">$VAR[Home_Spotlight_Content]</param>
-                <param name="sortby">$INFO[Skin.String(HomeSwitcher.Home.Spotlight.SortMethod)]</param>
-                <param name="sortorder">$INFO[Skin.String(HomeSwitcher.Home.Spotlight.SortOrder)]</param>
-                <param name="target">$VAR[Home_Spotlight_Target]</param>
-                <param name="limit">$INFO[Skin.String(HomeSwitcher.Home.Spotlight.Limit)]</param>
-            </include>
-            <include content="Hub_Spotlight_List" condition="!String.IsEqual($PARAM[window],home) + !String.IsEmpty(Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Target)) + $PARAM[spotlight]">
-                <param name="window">$PARAM[window]</param>
-                <param name="content">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Path)]</param>
-                <param name="sortby">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.SortMethod)]</param>
-                <param name="sortorder">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.SortOrder)]</param>
-                <param name="target">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Target)]</param>
-                <param name="limit">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Limit)]</param>
-            </include>"""
-    hubs = hubs.replace(generic, home, 1)
+    # Keep the native spotlight source independent of the launcher hero.
     label = '<param name="label">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Label),, ]</param>'
     if hubs.count(label) != 1:
         raise RuntimeError("Spotlight label marker mismatch")
@@ -490,7 +474,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
                     <visible>!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>
                     <content>$INFO[Window(Home).Property(AppSpotlight.Path)]</content>
                     <include content="Defs_AutoScroll">
-                        <param name="condition">[!Control.HasFocus(308) | System.IdleTime(3)]</param>
+                        <param name="condition">!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</param>
                     </include>
                     <orientation>horizontal</orientation>
                     <width>1920</width>
@@ -509,7 +493,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
                     <height>1080</height>
                     <aspectratio>scale</aspectratio>
                     <texture background="true">$VAR[AppSpotlight_Background]</texture>
-                    <visible>String.IsEqual($PARAM[window],home) + !String.IsEmpty(Window(Home).Property(AppSpotlight.Blur))</visible>
+                    <visible>String.IsEqual($PARAM[window],home) + [!String.IsEmpty(Window(Home).Property(AppSpotlight.Path)) | !String.IsEmpty(Window(Home).Property(AppSpotlight.Blur))]</visible>
                     <include>Background_NotVideo</include>
                     <control type="image">
                         <texture colordiffuse="55000000">common/white.png</texture>

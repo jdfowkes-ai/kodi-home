@@ -92,8 +92,15 @@ def build(site_dir, skin_source):
     repo_zip = site_dir / (repo_id + "-" + repo_version + ".zip")
     package_addon(repo_root, repo_zip, repo_id)
 
+    dependency_source = PROJECT_ROOT / "upstream" / "script.skinvariables"
+    dependency_xml = dependency_source / "addon.xml"
+    _, dependency_id, dependency_version = addon_metadata(dependency_xml)
+    if (dependency_id, dependency_version) != ("script.skinvariables", "2.2.14"):
+        raise RuntimeError("Unexpected Skin Variables dependency")
+    package_addon(dependency_source, site_dir / dependency_id / (dependency_id + "-" + dependency_version + ".zip"), dependency_id)
+
     addons = ET.Element("addons")
-    for source_xml in (addon_source / "addon.xml", browse_source / "addon.xml", skin_source / "addon.xml", repo_xml_path):
+    for source_xml in (addon_source / "addon.xml", browse_source / "addon.xml", skin_source / "addon.xml", dependency_xml, repo_xml_path):
         addons.append(ET.parse(source_xml).getroot())
     ET.indent(addons, space="    ")
     addons_path = site_dir / "addons.xml"

@@ -93,12 +93,8 @@ def _app_library_feed_path(app):
 
 
 def _app_spotlight_feed_path(app):
-    """Use a selected feed, then a matching Umbrella network feed, filtering pagination controls."""
+    """Only explicitly selected sources drive launcher hero content."""
     path = str(app.get("feed_path") or "").strip()
-    if "plugin.video.kodihome" in path.lower() and "action=app_library_feed" in path:
-        path = ""
-    if not path:
-        path = _default_app_feed(app)
     if not path:
         return ""
     if "plugin.video.kodihome" in path.lower():
@@ -1252,6 +1248,42 @@ def _hub_logo(key, label, hub):
     return path if xbmcvfs.exists(path) else (hub[2] if hub else "")
 
 
+def _hub_hero_source(group_id, key, value=None):
+    profile = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+    filename = os.path.join(profile, "hub-hero-sources.json")
+    try:
+        with open(filename, encoding="utf-8") as handle:
+            sources = json.load(handle)
+    except FileNotFoundError:
+        sources = {}
+    except (ValueError, OSError):
+        _notify("Unable to read saved hub hero sources")
+        return ""
+    identity = "%s:%s" % (group_id, key)
+    if value is not None:
+        if value:
+            sources[identity] = value
+        else:
+            sources.pop(identity, None)
+        os.makedirs(profile, exist_ok=True)
+        with open(filename + ".tmp", "w", encoding="utf-8") as handle:
+            json.dump(sources, handle)
+        os.replace(filename + ".tmp", filename)
+    return sources.get(identity, "")
+
+
+def _edit_hub_hero(params):
+    group_id = int(params.get("group_id", 0))
+    key = params.get("hub", "")
+    if "hub:" + key not in STORE.launcher_state(group_id):
+        return
+    path = "" if params.get("action") == "hub_clear_hero" else _pick_hero_source()
+    if path is None:
+        return
+    _hub_hero_source(group_id, key, path)
+    xbmc.executebuiltin("Container.Refresh")
+
+
 def _hub_tile(group_id, key, label, hubs):
     target = _url(action="hub_launch", group_id=group_id, hub=key)
     item = xbmcgui.ListItem(label=label, path=target)
@@ -1267,8 +1299,21 @@ def _hub_tile(group_id, key, label, hubs):
         item.setProperty("KodiHome.HasClearLogo", "true")
     else:
         item.setProperty("KodiHome.HasClearLogo", "false")
+    source = _hub_hero_source(group_id, key)
+    if source:
+        feed = _app_spotlight_feed_path({"feed_path": source})
+        item.setProperty("app_spotlight_path", feed)
+        item.setProperty("app_spotlight_label", label)
+        item.setProperty("app_spotlight_reload", "hub:%s:%s:%s" % (group_id, key, source))
+        item.setProperty("KodiHome.LiveFeedPath", feed)
+        item.setProperty("KodiHome.SpotlightReload", "hub:%s:%s:%s" % (group_id, key, source))
+    item.setProperty("KodiHome.SpotlightLogo", logo or "")
+    item.setProperty("KodiHome.SpotlightLabel", label)
+    item.setProperty("app_spotlight_logo", logo or "")
     item.addContextMenuItems(_context([
         ("Add hub", _url(action="hub_add", group_id=group_id)),
+        ("Change hero source" if source else "Set hero source", _url(action="hub_edit_hero", group_id=group_id, hub=key)),
+        *([("Remove hero source", _url(action="hub_clear_hero", group_id=group_id, hub=key))] if source else []),
         ("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
         ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key)),
     ]))
@@ -1368,43 +1413,14 @@ def _app_group(group_id):
                 package=package_name,
                 field="fanart",
             )),
-            ("Choose library studios for spotlight", _url(
-                action="app_edit_studio_filter",
-                package=package_name,
-            )),
-            ("Choose Umbrella network feed", _url(
-                action="app_umbrella_feed_choose",
-                package=package_name,
-            )),
-            ("Choose live content feed path", _url(
+            ("Change hero source" if app.get("feed_path") else "Set hero source", _url(
                 action="app_edit_feed",
                 package=package_name,
             )),
-            ("Enter live content feed path", _url(
-                action="app_edit_feed",
+            *([("Remove hero source", _url(
+                action="app_clear_hero",
                 package=package_name,
-            )),
-            *([("Use YouTube public feed", _url(
-                action="app_youtube_feed",
-                package=package_name,
-            ))] if package_name == "com.google.android.youtube.tv" else []),
-            *([("Use BBC iPlayer popular feed", _url(
-                action="app_iplayer_feed",
-                package=package_name,
-            ))] if _default_app_feed(app) == BBC_IPLAYER_POPULAR_FEED_PATH else []),
-            ("Open live content feed", _url(
-                action="app_open_feed",
-                package=package_name,
-            )),
-            ("Choose rotating background folder", _url(
-                action="app_edit_background_folder",
-                package=package_name,
-            )),
-            ("Clear rotating background folder", _url(
-                action="app_edit_background_folder",
-                package=package_name,
-                clear="true",
-            )),
+            ))] if app.get("feed_path") else []),
             ("Remove from this group", _url(
                 action="app_remove",
                 package=package_name,
@@ -1712,7 +1728,7 @@ def _set_app_umbrella_feed(params):
 def _app_filtered_feed(params):
     """Proxy an add-on video directory while hiding its pagination button."""
     path = str(params.get("path") or "").strip()
-    if not APP_FEED_PATH_RE.fullmatch(path) or "plugin.video.kodihome" in path.lower():
+    if not _valid_hero_source(path) or "plugin.video.kodihome" in path.lower():
         _notify("Invalid app content feed")
         _finish()
         return
@@ -1723,7 +1739,7 @@ def _app_filtered_feed(params):
             "properties": [
                 "title", "filetype", "thumbnail", "art", "plot", "year",
                 "genre", "rating", "runtime", "season", "episode",
-                "showtitle", "mediatype", "playcount",
+                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
             ],
         }).get("files", [])
     except Exception as exc:
@@ -1743,9 +1759,15 @@ def _app_filtered_feed(params):
         info = {
             key: row[key] for key in (
                 "title", "year", "genre", "rating", "runtime", "season",
-                "episode", "showtitle", "mediatype", "playcount", "plot",
+                "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
             ) if row.get(key) not in (None, "", [], 0)
         }
+        ratings = row.get("ratings") or {}
+        imdb = ratings.get("imdb") or {}
+        if isinstance(imdb, dict) and imdb.get("rating"):
+            info["rating"] = imdb["rating"]
+        if row.get("type") in ("movie", "tvshow", "episode"):
+            info["mediatype"] = row["type"]
         if not info.get("title"):
             info["title"] = title
         if not info.get("mediatype") and not is_folder:
@@ -1757,25 +1779,74 @@ def _app_filtered_feed(params):
     _finish()
 
 
+def _valid_hero_source(path):
+    return bool(APP_FEED_PATH_RE.fullmatch(path) or
+                re.fullmatch(r"videodb://[A-Za-z0-9_./%?=&+%-]*", path))
+
+
+def _pick_hero_source():
+    """Navigate directory listings explicitly; never launch a playable item."""
+    dialog = xbmcgui.Dialog()
+    stack = []
+    roots = [("Kodi favourites", "hero:favourites"),
+             ("Movie library", "videodb://movies/"),
+             ("TV library", "videodb://tvshows/")]
+    try:
+        addons = _rpc("Addons.GetAddons", {
+            "type": "xbmc.addon.video", "enabled": True,
+            "properties": ["name"]}).get("addons", [])
+        roots.extend((row.get("name") or row["addonid"], "plugin://" + row["addonid"] + "/")
+                     for row in addons if row.get("addonid") != ADDON_ID)
+    except Exception:
+        pass
+    while True:
+        current = stack[-1] if stack else ""
+        if current:
+            try:
+                if current == "hero:favourites":
+                    favourites = _rpc("Favourites.GetFavourites", {"properties": ["windowparameter", "path"]}).get("favourites", [])
+                    rows = [{"label": row.get("title"), "file": row.get("windowparameter") or row.get("path") or "", "filetype": "directory"} for row in favourites if row.get("type") == "window"]
+                else:
+                    rows = _rpc("Files.GetDirectory", {"directory": current, "media": "video"}).get("files", [])
+            except Exception:
+                _notify("Unable to open this folder")
+                stack.pop()
+                continue
+            entries = [(row.get("label") or row.get("file"), row.get("file", ""))
+                       for row in rows if row.get("filetype") == "directory"
+                       and _valid_hero_source(row.get("file", ""))
+                       and "plugin.video.kodihome" not in row.get("file", "").lower()]
+            labels = (["Back"] if current == "hero:favourites" else ["Use this folder", "Back"]) + [name for name, _ in entries]
+        else:
+            entries = roots
+            labels = [name for name, _ in entries]
+        choice = dialog.select("Choose hero source", labels)
+        if choice < 0:
+            return None
+        if current == "hero:favourites":
+            if choice == 0:
+                stack.pop()
+                continue
+            choice -= 1
+        elif current:
+            if choice == 0:
+                return current
+            if choice == 1:
+                stack.pop()
+                continue
+            choice -= 2
+        stack.append(entries[choice][1])
+
+
 def _edit_app_feed(params):
     package_name = params.get("package", "")
     if not ANDROID_PACKAGE_RE.fullmatch(package_name):
-        _notify("Invalid Android package name")
         return
-    app = next((row for row in STORE.list_apps() if row["package_name"] == package_name), None)
-    if not app:
-        _notify("App not found")
-        return
-    default_path = app.get("feed_path") or _default_app_feed(app)
-    feed_path = xbmcgui.Dialog().input(
-        "Kodi content feed path",
-        defaultt=default_path,
-    ).strip()
-    if feed_path and not APP_FEED_PATH_RE.fullmatch(feed_path):
-        _notify("Enter a Kodi plugin:// feed path")
+    feed_path = _pick_hero_source()
+    if feed_path is None:
         return
     STORE.update_app_feed(package_name, feed_path)
-    _notify("Live content feed saved" if feed_path else "Live content feed cleared")
+    _notify("Hero source saved")
     xbmc.executebuiltin("Container.Refresh")
 
 
@@ -1835,48 +1906,6 @@ def _app_spotlight_seed():
     _folder("Loading app spotlight", _url(action="root"))
     _finish()
 
-
-def _refresh_app_spotlight():
-    """Refresh the selected app feed once, without re-triggering on focus restore."""
-    home = xbmcgui.Window(10000)
-    feed_path = home.getProperty("AppSpotlight.Path").strip()
-    app_control = home.getProperty("AppSpotlight.AppControl").strip()
-    reload_key = home.getProperty("AppSpotlight.Reload").strip()
-    if not feed_path or not APP_FEED_PATH_RE.fullmatch(feed_path) or not reload_key:
-        return
-    if not re.fullmatch(r"\d{1,6}", app_control) or app_control == "301":
-        xbmc.log("Kodi Home: app Spotlight refresh has no valid Apps row control", xbmc.LOGWARNING)
-        return
-    if home.getProperty("AppSpotlight.Loaded") == reload_key:
-        return
-
-    home.setProperty("AppSpotlight.Refreshing", "true")
-    try:
-        # Container.Update acts on the focused container. Focus the hidden
-        # Spotlight list only after confirming Kodi accepted that focus change.
-        xbmc.executebuiltin("SetFocus(308)", wait=True)
-        if not xbmc.getCondVisibility("Control.HasFocus(308)"):
-            raise RuntimeError("Kodi did not focus the hidden Spotlight list")
-        xbmc.executebuiltin("Container.Update(%s)" % feed_path, wait=True)
-        # Set this before restoring focus. The tile's onfocus handler can run
-        # after SetFocus returns, so this token prevents a second refresh cycle.
-        home.setProperty("AppSpotlight.Loaded", reload_key)
-    except Exception as exc:
-        # Do not retry a failed focus/update every second; retry only when the selected app changes.
-        home.setProperty("AppSpotlight.Loaded", reload_key)
-        xbmc.log("Kodi Home: app Spotlight refresh failed: %s" % exc, xbmc.LOGWARNING)
-    finally:
-        still_selected = (
-            home.getProperty("AppSpotlight.Path") == feed_path
-            and home.getProperty("AppSpotlight.AppControl") == app_control
-            and home.getProperty("AppSpotlight.Reload") == reload_key
-        )
-        if still_selected:
-            try:
-                xbmc.executebuiltin("SetFocus(%s)" % app_control, wait=True)
-            except Exception as exc:
-                xbmc.log("Kodi Home: could not restore Apps row focus: %s" % exc, xbmc.LOGWARNING)
-        home.clearProperty("AppSpotlight.Refreshing")
 
 
 def _edit_app_background_folder(params):
@@ -2461,6 +2490,12 @@ def main():
         _set_app_umbrella_feed(params)
     elif action == "app_filtered_feed":
         _app_filtered_feed(params)
+    elif action == "app_clear_hero":
+        package_name = params.get("package", "")
+        if ANDROID_PACKAGE_RE.fullmatch(package_name):
+            STORE.update_app_feed(package_name, "")
+            _notify("Hero source removed")
+            xbmc.executebuiltin("Container.Refresh")
     elif action == "app_edit_feed":
         _edit_app_feed(params)
     elif action == "app_open_feed":
@@ -2470,7 +2505,7 @@ def main():
     elif action == "app_library_show":
         _app_library_show(int(params.get("db_id", 0)))
     elif action == "refresh_app_spotlight":
-        _refresh_app_spotlight()
+        pass  # Compatibility with older installed skins; never steal focus.
     elif action == "app_youtube_feed":
         _use_youtube_public_feed(params)
     elif action == "app_iplayer_feed":
@@ -2491,6 +2526,8 @@ def main():
         _add_to_watchlist(params.get("media_type", "movie"), int(params.get("db_id", 0)))
     elif action.startswith("remove_"):
         _remove(action, params)
+    elif action in ("hub_edit_hero", "hub_clear_hero"):
+        _edit_hub_hero(params)
     elif action in ("hub_add", "hub_rename", "hub_remove", "hub_launch"):
         _hub_action(params)
         _finish()

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.34"
+CUSTOM_ADDON_VERSION = "0.5.35"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -227,7 +227,7 @@ def apply_app_background_slideshow_overlay(skin_root: Path) -> None:
                 <fadetime>1500</fadetime>
                 <randomize>true</randomize>
                 <loop>yes</loop>
-                <visible>String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.BackgroundFolder)) + String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>
+                <visible>String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.BackgroundFolder)) + String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
                 <include>Background_NotVideo</include>
             </control>
 """
@@ -320,7 +320,7 @@ def apply_kodi_favourites_refresh_overlay(skin_root: Path) -> None:
                 <nested />'''
     replacement = marker + '''
                 <!-- Refresh only a dirty launcher group, without moving focus. -->
-                <onfocus condition="!String.IsEmpty(Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)) + String.IsEqual(Window(Home).Property(KodiHome.LauncherDirty.$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]),true)">RunPlugin(plugin://plugin.video.kodihome/?action=refresh_launcher&amp;group_id=$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]&amp;control=$PARAM[id])</onfocus>
+                <onfocus condition="!String.IsEmpty(Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup))">RunPlugin(plugin://plugin.video.kodihome/?action=refresh_launcher&amp;group_id=$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]&amp;control=$PARAM[id])</onfocus>
                 <!-- Kodi Favourites widgets refresh once and return to their
                      first item when focus comes back after leaving the row. -->
                 <onunfocus condition="String.IsEqual(Container($PARAM[id]).ListItem.Property(KodiHome.ResetOnLeave),true) + String.IsEmpty(Window(Home).Property(KodiHome.FavouritesRefreshing))">SetProperty(KodiHome.WidgetReset.$PARAM[id],true,Home)</onunfocus>
@@ -353,32 +353,6 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     # App tiles keep their normal focus artwork, but never run a feed add-on from
     # the Home widget's onfocus handler. Feed selection and browsing remain in
     # the Kodi Home app context menu.
-    hooks = """            <!-- Bind the focused app's own feed and art to the Home Spotlight. Do not steal focus or update the app-row container. -->
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true)">SetProperty(AppSpotlight.Blur,$ESCINFO[$PARAM[container]ListItem.Property(KodiHome.SpotlightBackdrop)],Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true)">SetProperty(AppSpotlight.Logo,$ESCINFO[$PARAM[container]ListItem.Property(KodiHome.SpotlightLogo)],Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true)">SetProperty(AppSpotlight.Label,$ESCINFO[$PARAM[container]ListItem.Property(KodiHome.SpotlightLabel)],Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true)">SetProperty(AppSpotlight.AppControl,$PARAM[id],Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty($PARAM[container]ListItem.Property(KodiHome.LiveFeedPath))">SetProperty(AppSpotlight.Path,$ESCINFO[$PARAM[container]ListItem.Property(KodiHome.LiveFeedPath)],Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty($PARAM[container]ListItem.Property(KodiHome.LiveFeedPath))">SetProperty(AppSpotlight.Reload,$ESCINFO[$PARAM[container]ListItem.Property(KodiHome.SpotlightReload)],Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty($PARAM[container]ListItem.Property(KodiHome.LiveFeedPath))">CancelAlarm(AppSpotlightRefresh,true)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + String.IsEmpty($PARAM[container]ListItem.Property(KodiHome.LiveFeedPath))">CancelAlarm(AppSpotlightRefresh,true)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301)">CancelAlarm(AppSpotlightRefresh,true)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + String.IsEmpty($PARAM[container]ListItem.Property(KodiHome.LiveFeedPath))">ClearProperty(AppSpotlight.Path,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + String.IsEmpty($PARAM[container]ListItem.Property(KodiHome.LiveFeedPath))">ClearProperty(AppSpotlight.Reload,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.Path,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.Blur,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.Logo,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.AppControl,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.Label,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.Reload,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">ClearProperty(AppSpotlight.Loaded,Home)</onfocus>
-            <onfocus condition="$PARAM[condition] + !String.IsEqual($PARAM[container]ListItem.Property(KodiHome.AppTile),true) + !String.IsEqual($PARAM[id],301) + String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">SetProperty(TMDbHelper.WidgetContainer,$PARAM[id],Home)</onfocus>
-"""
-    block = block[:close_at] + hooks + block[close_at:]
-    lists = lists[:start] + block + lists[end:]
-    ET.fromstring(lists)
-    lists_file.write_text(lists, encoding="utf-8")
-
     hubs_file = skin_root / "1080i/Includes_Hubs.xml"
     hubs = hubs_file.read_text(encoding="utf-8")
     for include_name in ("Hub_Combined_Info", "Hub_Spotlight_Info"):
@@ -389,7 +363,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
             raise RuntimeError("Could not locate %s for app info isolation" % include_name)
         info_block = hubs[include_start:include_end]
         control_marker = "        <control type=\"group\">"
-        guard = "            <visible>String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>\n"
+        guard = "            <visible>!String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)</visible>\n"
         if guard.strip() in info_block:
             raise RuntimeError("%s already has the app info guard" % include_name)
         if info_block.count(control_marker) < 1:
@@ -420,23 +394,14 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     if hubs.count(marker) != 1 or 'name="Home_Spotlight_Content"' in hubs:
         raise RuntimeError("Could not safely extend the Arctic Fuse Home spotlight variables")
     variables = """    <variable name="AppSpotlight_Background">
-        <value condition="!String.IsEmpty(Window(Home).Property(AppSpotlight.Path)) + !String.IsEmpty(Container(308).ListItem.Art(fanart))">$INFO[Container(308).ListItem.Art(fanart)]</value>
-        <value>$INFO[Window(Home).Property(AppSpotlight.Blur)]</value>
-    </variable>
-    <variable name="Home_Spotlight_Content">
-        <value condition="!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))">$INFO[Window(Home).Property(AppSpotlight.Path)]</value>
-        <value>$INFO[Skin.String(HomeSwitcher.Home.Spotlight.Path)]</value>
-    </variable>
-    <variable name="Home_Spotlight_Target">
-        <value condition="!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))">videos</value>
-        <value>$INFO[Skin.String(HomeSwitcher.Home.Spotlight.Target)]</value>
+        <value condition="!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) + !String.IsEmpty(Container(308).ListItem.Art(fanart))">$INFO[Container(308).ListItem.Art(fanart)]</value>
+        <value>$INFO[Container.ListItem.Property(KodiHome.SpotlightBackdrop)]</value>
     </variable>
     <include name="KodiHome_App_Spotlight_Info">
         <control type="group">
             <top>280</top>
             <visible>!$EXP[Exp_InfoDialogs]</visible>
-            <visible>!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>
-            <visible>String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))</visible>
+            <visible>!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
             <visible>!String.IsEmpty(Container(308).ListItem.Title)</visible>
             <include>Info_Panel_Dimensions</include>
             <include content="Info_Panel">
@@ -461,23 +426,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
             </include>"""
     if hubs.count(generic) != 1:
         raise RuntimeError("Home spotlight list block mismatch")
-    home = """<include content="Hub_Spotlight_List" condition="$PARAM[spotlight] + String.IsEqual($PARAM[window],home)">
-                <param name="window">Home</param>
-                <param name="content">$VAR[Home_Spotlight_Content]</param>
-                <param name="sortby">$INFO[Skin.String(HomeSwitcher.Home.Spotlight.SortMethod)]</param>
-                <param name="sortorder">$INFO[Skin.String(HomeSwitcher.Home.Spotlight.SortOrder)]</param>
-                <param name="target">$VAR[Home_Spotlight_Target]</param>
-                <param name="limit">$INFO[Skin.String(HomeSwitcher.Home.Spotlight.Limit)]</param>
-            </include>
-            <include content="Hub_Spotlight_List" condition="!String.IsEqual($PARAM[window],home) + !String.IsEmpty(Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Target)) + $PARAM[spotlight]">
-                <param name="window">$PARAM[window]</param>
-                <param name="content">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Path)]</param>
-                <param name="sortby">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.SortMethod)]</param>
-                <param name="sortorder">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.SortOrder)]</param>
-                <param name="target">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Target)]</param>
-                <param name="limit">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Limit)]</param>
-            </include>"""
-    hubs = hubs.replace(generic, home, 1)
+    # Keep the native spotlight source independent of the launcher hero.
     label = '<param name="label">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Label),, ]</param>'
     if hubs.count(label) != 1:
         raise RuntimeError("Spotlight label marker mismatch")
@@ -487,11 +436,9 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     if hs < 0 or close_at < 0:
         raise RuntimeError("Could not locate the Arctic Fuse Home spotlight body")
     hero = """                <control type="wraplist" id="308">
-                    <visible>!String.IsEmpty(Window(Home).Property(AppSpotlight.Path))</visible>
-                    <content>$INFO[Window(Home).Property(AppSpotlight.Path)]</content>
-                    <include content="Defs_AutoScroll">
-                        <param name="condition">[!Control.HasFocus(308) | System.IdleTime(3)]</param>
-                    </include>
+                    <visible>String.IsEqual($PARAM[window],home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
+                    <content>$INFO[Container.ListItem.Property(KodiHome.LiveFeedPath)]</content>
+                    <autoscroll time="15000">!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) + !System.HasModalDialog</autoscroll>
                     <orientation>horizontal</orientation>
                     <width>1920</width>
                     <height>1080</height>
@@ -509,7 +456,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
                     <height>1080</height>
                     <aspectratio>scale</aspectratio>
                     <texture background="true">$VAR[AppSpotlight_Background]</texture>
-                    <visible>String.IsEqual($PARAM[window],home) + !String.IsEmpty(Window(Home).Property(AppSpotlight.Blur))</visible>
+                    <visible>String.IsEqual($PARAM[window],home) + [!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) | !String.IsEmpty(Container.ListItem.Property(KodiHome.SpotlightBackdrop))]</visible>
                     <include>Background_NotVideo</include>
                     <control type="image">
                         <texture colordiffuse="55000000">common/white.png</texture>

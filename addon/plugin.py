@@ -93,12 +93,8 @@ def _app_library_feed_path(app):
 
 
 def _app_spotlight_feed_path(app):
-    """Use a selected feed, then a matching Umbrella network feed, filtering pagination controls."""
+    """Only explicitly selected sources drive launcher hero content."""
     path = str(app.get("feed_path") or "").strip()
-    if "plugin.video.kodihome" in path.lower() and "action=app_library_feed" in path:
-        path = ""
-    if not path:
-        path = _default_app_feed(app)
     if not path:
         return ""
     if "plugin.video.kodihome" in path.lower():
@@ -1368,43 +1364,14 @@ def _app_group(group_id):
                 package=package_name,
                 field="fanart",
             )),
-            ("Choose library studios for spotlight", _url(
-                action="app_edit_studio_filter",
-                package=package_name,
-            )),
-            ("Choose Umbrella network feed", _url(
-                action="app_umbrella_feed_choose",
-                package=package_name,
-            )),
-            ("Choose live content feed path", _url(
+            ("Change hero source" if app.get("feed_path") else "Set hero source", _url(
                 action="app_edit_feed",
                 package=package_name,
             )),
-            ("Enter live content feed path", _url(
-                action="app_edit_feed",
+            *([("Remove hero source", _url(
+                action="app_clear_hero",
                 package=package_name,
-            )),
-            *([("Use YouTube public feed", _url(
-                action="app_youtube_feed",
-                package=package_name,
-            ))] if package_name == "com.google.android.youtube.tv" else []),
-            *([("Use BBC iPlayer popular feed", _url(
-                action="app_iplayer_feed",
-                package=package_name,
-            ))] if _default_app_feed(app) == BBC_IPLAYER_POPULAR_FEED_PATH else []),
-            ("Open live content feed", _url(
-                action="app_open_feed",
-                package=package_name,
-            )),
-            ("Choose rotating background folder", _url(
-                action="app_edit_background_folder",
-                package=package_name,
-            )),
-            ("Clear rotating background folder", _url(
-                action="app_edit_background_folder",
-                package=package_name,
-                clear="true",
-            )),
+            ))] if app.get("feed_path") else []),
             ("Remove from this group", _url(
                 action="app_remove",
                 package=package_name,
@@ -2461,6 +2428,12 @@ def main():
         _set_app_umbrella_feed(params)
     elif action == "app_filtered_feed":
         _app_filtered_feed(params)
+    elif action == "app_clear_hero":
+        package_name = params.get("package", "")
+        if ANDROID_PACKAGE_RE.fullmatch(package_name):
+            STORE.update_app_feed(package_name, "")
+            _notify("Hero source removed")
+            xbmc.executebuiltin("Container.Refresh")
     elif action == "app_edit_feed":
         _edit_app_feed(params)
     elif action == "app_open_feed":

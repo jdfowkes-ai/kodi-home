@@ -1248,6 +1248,42 @@ def _hub_logo(key, label, hub):
     return path if xbmcvfs.exists(path) else (hub[2] if hub else "")
 
 
+def _hub_hero_source(group_id, key, value=None):
+    profile = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+    filename = os.path.join(profile, "hub-hero-sources.json")
+    try:
+        with open(filename, encoding="utf-8") as handle:
+            sources = json.load(handle)
+    except FileNotFoundError:
+        sources = {}
+    except (ValueError, OSError):
+        _notify("Unable to read saved hub hero sources")
+        return ""
+    identity = "%s:%s" % (group_id, key)
+    if value is not None:
+        if value:
+            sources[identity] = value
+        else:
+            sources.pop(identity, None)
+        os.makedirs(profile, exist_ok=True)
+        with open(filename + ".tmp", "w", encoding="utf-8") as handle:
+            json.dump(sources, handle)
+        os.replace(filename + ".tmp", filename)
+    return sources.get(identity, "")
+
+
+def _edit_hub_hero(params):
+    group_id = int(params.get("group_id", 0))
+    key = params.get("hub", "")
+    if "hub:" + key not in STORE.launcher_state(group_id):
+        return
+    path = "" if params.get("action") == "hub_clear_hero" else _pick_hero_source()
+    if path is None:
+        return
+    _hub_hero_source(group_id, key, path)
+    xbmc.executebuiltin("Container.Refresh")
+
+
 def _hub_tile(group_id, key, label, hubs):
     target = _url(action="hub_launch", group_id=group_id, hub=key)
     item = xbmcgui.ListItem(label=label, path=target)
@@ -1263,8 +1299,18 @@ def _hub_tile(group_id, key, label, hubs):
         item.setProperty("KodiHome.HasClearLogo", "true")
     else:
         item.setProperty("KodiHome.HasClearLogo", "false")
+    source = _hub_hero_source(group_id, key)
+    if source:
+        feed = _app_spotlight_feed_path({"feed_path": source})
+        item.setProperty("app_spotlight_path", feed)
+        item.setProperty("app_spotlight_label", label)
+        item.setProperty("app_spotlight_reload", "hub:%s:%s:%s" % (group_id, key, source))
+        item.setProperty("KodiHome.LiveFeedPath", feed)
+    item.setProperty("app_spotlight_logo", logo or "")
     item.addContextMenuItems(_context([
         ("Add hub", _url(action="hub_add", group_id=group_id)),
+        ("Change hero source" if source else "Set hero source", _url(action="hub_edit_hero", group_id=group_id, hub=key)),
+        *([("Remove hero source", _url(action="hub_clear_hero", group_id=group_id, hub=key))] if source else []),
         ("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
         ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key)),
     ]))
@@ -2503,6 +2549,8 @@ def main():
         _add_to_watchlist(params.get("media_type", "movie"), int(params.get("db_id", 0)))
     elif action.startswith("remove_"):
         _remove(action, params)
+    elif action in ("hub_edit_hero", "hub_clear_hero"):
+        _edit_hub_hero(params)
     elif action in ("hub_add", "hub_rename", "hub_remove", "hub_launch"):
         _hub_action(params)
         _finish()

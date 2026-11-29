@@ -7,6 +7,7 @@ import time
 
 import xbmc
 import xbmcaddon
+import xbmcgui
 import xbmcvfs
 
 
@@ -69,8 +70,40 @@ def main():
         daemon=True,
     )
     worker.start()
-    while worker.is_alive() and not monitor.waitForAbort(1):
-        pass
+    home = xbmcgui.Window(10000)
+    previous = ""
+    away = False
+    while not monitor.waitForAbort(0.5):
+        raw = home.getProperty("KodiHome.LauncherReturn")
+        if raw != previous:
+            previous = raw
+            away = False
+        if not raw:
+            continue
+        try:
+            pending = json.loads(raw)
+            elapsed = time.time() - pending["started"]
+            same_window = xbmcgui.getCurrentWindowId() == pending["window"]
+            idle = xbmc.getGlobalIdleTime()
+            if not same_window or idle >= 3:
+                away = True
+            if elapsed < 3 or not away or not same_window or idle >= 2:
+                continue
+            if xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)"):
+                continue
+            control = pending["control"]
+            group = str(pending["group"])
+            if not xbmc.getCondVisibility("Control.HasFocus(%d)" % control):
+                continue
+            if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) != group:
+                continue
+            home.clearProperty("KodiHome.LauncherReturn")
+            home.clearProperty("KodiHome.LauncherDirty." + group)
+            xbmc.executebuiltin("Container.Refresh")
+            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
+        except Exception as exc:
+            home.clearProperty("KodiHome.LauncherReturn")
+            xbmc.log("%s: launcher return refresh failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
 
 if __name__ == "__main__":

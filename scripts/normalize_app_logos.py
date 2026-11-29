@@ -115,3 +115,25 @@ for key, mark in app_marks.items():
     canvas = Image.new("RGBA", (512,512))
     canvas.alpha_composite(image, ((512-image.width)//2,(512-image.height)//2))
     canvas.save(app_out / (key + ".png"))
+
+# Approved original vectors, rendered without stretching.
+import json
+approved = json.loads((root / "approved-vectors.json").read_text())
+assert len(approved) == 15
+final_out = root / "normalized-v6"
+final_out.mkdir(exist_ok=True)
+for key, svg in approved.items():
+    image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), scale=16))).convert("RGBA")
+    alpha = image.getchannel("A")
+    bounds = alpha.getbbox()
+    assert bounds, key
+    alpha = alpha.crop(bounds)
+    w, h = alpha.size
+    factor = min(440/w, 420/h)
+    size = (max(1, round(w*factor)), max(1, round(h*factor)))
+    assert abs(size[0]-w*factor)<=0.5 and abs(size[1]-h*factor)<=0.5
+    mark = Image.new("RGBA", size, "white")
+    mark.putalpha(alpha.resize(size, Image.Resampling.LANCZOS))
+    canvas = Image.new("RGBA", (512,512))
+    canvas.alpha_composite(mark, ((512-size[0])//2,(512-size[1])//2))
+    canvas.save(final_out / (key+".png"))

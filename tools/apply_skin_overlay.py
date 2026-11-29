@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.49"
+CUSTOM_ADDON_VERSION = "0.5.50"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -376,15 +376,16 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     compact = (
         '<control type="group"><top>105</top><left>80</left><width>1050</width>'
         '<visible>[' + active + '] + !$EXP[Exp_InfoDialogs]</visible>'
-        '<include content="Info_Panel">'
-        '<param name="container">Container(301).</param>'
-        '<param name="plotwidth">1050</param>'
-        '<param name="plotheight">75</param>'
-        '<param name="use_textbox">true</param>'
-        '<param name="visible_line">true</param>'
-        '<param name="visible_plot">true</param>'
-        '<param name="visible_meta">true</param>'
-        '</include></control>'
+        '<control type="image"><width>520</width><height>125</height><aspectratio align="left">keep</aspectratio>'
+        '<texture>$INFO[Container(301).ListItem.Art(clearlogo)]</texture></control>'
+        '<control type="label"><width>1050</width><height>100</height><font>font_main_bold</font>'
+        '<visible>String.IsEmpty(Container(301).ListItem.Art(clearlogo))</visible>'
+        '<label>$INFO[Container(301).ListItem.Title]</label></control>'
+        '<control type="group"><top>135</top>'
+        '<include content="Info_Line"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="colordiffuse">main_fg</param><param name="visible">true</param></include></control>'
+        '<control type="textbox"><top>195</top><width>1050</width><height>95</height><font>font_main</font>'
+        '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
+        '<label>$INFO[Container(301).ListItem.Plot]</label></control></control>'
     )
     source = source[:start] + normal + compact + source[end:]
     start = source.index('<include name="Hub_Combined_Info">')

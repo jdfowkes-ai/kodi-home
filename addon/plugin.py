@@ -97,7 +97,7 @@ def _app_spotlight_feed_path(app):
     path = str(app.get("feed_path") or "").strip()
     if not path:
         return ""
-    if "plugin.video.kodihome" in path.lower():
+    if path.lower().startswith("videodb://") or "plugin.video.kodihome" in path.lower():
         return path
     return _url(action="app_filtered_feed", path=path)
 

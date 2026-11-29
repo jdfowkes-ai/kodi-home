@@ -692,7 +692,7 @@ def _movie_details(movie_id):
 
 def _show_details(show_id):
     base = ["title", "year", "premiered", "plot", "genre", "art", "uniqueid"]
-    enriched = base + ["rating", "mpaa", "studio", "runtime"]
+    enriched = base + ["rating", "mpaa", "studio"]
     try:
         result = _rpc(
             "VideoLibrary.GetTVShowDetails",
@@ -2071,6 +2071,14 @@ def _browse_series():
 
 def _refresh_watchlist_metadata():
     """Refresh saved Watchlist rows from their current Kodi library entries."""
+    home = xbmcgui.Window(10000)
+    try:
+        last = float(home.getProperty("KodiHome.WatchlistMetadataRefresh") or 0)
+    except ValueError:
+        last = 0
+    if 0 <= time.time() - last < 300:
+        return
+    home.setProperty("KodiHome.WatchlistMetadataRefresh", str(time.time()))
     for row in STORE.list_watchlist("all"):
         db_id = row.get("kodi_db_id")
         if int(db_id or 0) <= 0:

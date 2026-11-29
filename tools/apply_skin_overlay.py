@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.40"
+CUSTOM_ADDON_VERSION = "0.5.41"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -73,7 +73,7 @@ def apply_app_tile_overlay(skin_root: Path) -> None:
             <height>612</height>
             <width>612</width>
             <control type="image">
-                <texture colordiffuse="A8444444">common/white.png</texture>
+                <texture colordiffuse="55444444">common/white.png</texture>
             </control>
             <control type="image">
                 <width>80%</width>
@@ -198,46 +198,6 @@ def apply_app_background_overlay(skin_root: Path) -> None:
 
 
 
-def apply_app_background_slideshow_overlay(skin_root: Path) -> None:
-    """Rotate app-specific background images while that app is focused."""
-    background_file = skin_root / "1080i/Includes_Background.xml"
-    source = background_file.read_text(encoding="utf-8")
-    start_marker = '    <include name="Background_Artwork">'
-    end_marker = '    <include name="Background_Blur_Quadrants">'
-    start = source.find(start_marker)
-    end = source.find(end_marker, start + len(start_marker))
-    if start < 0 or end < 0:
-        raise RuntimeError("Could not locate the Arctic Fuse artwork background include")
-
-    block = source[start:end]
-    if "KodiHome.BackgroundFolder" in block:
-        raise RuntimeError("Kodi Home app background slideshow is already present")
-    insert_at = block.rfind("        </definition>")
-    if insert_at < 0:
-        raise RuntimeError("Could not locate the Arctic Fuse artwork definition end")
-
-    slideshow = """            <control type="multiimage">
-                <top>0</top>
-                <right>0</right>
-                <height>flixart_size_h</height>
-                <width>flixart_size_w</width>
-                <aspectratio scalediffuse="false">scale</aspectratio>
-                <imagepath>$INFO[Container.ListItem.Property(KodiHome.BackgroundFolder)]</imagepath>
-                <timeperimage>10000</timeperimage>
-                <fadetime>1500</fadetime>
-                <randomize>true</randomize>
-                <loop>yes</loop>
-                <visible>String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.BackgroundFolder)) + String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath))</visible>
-                <include>Background_NotVideo</include>
-            </control>
-"""
-    block = block[:insert_at] + slideshow + block[insert_at:]
-    updated = source[:start] + block + source[end:]
-    ET.fromstring(updated)
-    background_file.write_text(updated, encoding="utf-8")
-
-
-
 def apply_library_widget_preset(skin_root: Path) -> None:
     """Add an opt-in Kodi Home Library preset to Arctic Fuse's setup wizard."""
     wizard_file = skin_root / "1080i/Dialog_DialogSetupWizard.xml"
@@ -334,157 +294,6 @@ def apply_kodi_favourites_refresh_overlay(skin_root: Path) -> None:
     lists_file.write_text(updated, encoding="utf-8")
 
 
-def apply_app_spotlight_overlay(skin_root: Path) -> None:
-    """Switch the Home hero to the focused app's artwork and live feed."""
-    lists_file = skin_root / "1080i/Includes_Lists.xml"
-    lists = lists_file.read_text(encoding="utf-8")
-    start_marker = '    <include name="List_Widget_Row_HiddenButton_OnFocus">'
-    end_marker = '    <include name="List_Core">'
-    start = lists.find(start_marker)
-    end = lists.find(end_marker, start + len(start_marker))
-    if start < 0 or end < 0 or lists.find(start_marker, start + 1) >= 0:
-        raise RuntimeError("Could not locate the Arctic Fuse widget focus include")
-    block = lists[start:end]
-    if "KodiHome.LiveFeedPath" in block:
-        raise RuntimeError("Kodi Home app spotlight focus hooks are already present")
-    close_at = block.rfind("        </definition>")
-    if close_at < 0:
-        raise RuntimeError("Could not locate the Arctic Fuse widget focus definition end")
-    # App tiles keep their normal focus artwork, but never run a feed add-on from
-    # the Home widget's onfocus handler. Feed selection and browsing remain in
-    # the Kodi Home app context menu.
-    hubs_file = skin_root / "1080i/Includes_Hubs.xml"
-    hubs = hubs_file.read_text(encoding="utf-8")
-    for include_name in ("Hub_Combined_Info", "Hub_Spotlight_Info"):
-        include_marker = '    <include name="%s">' % include_name
-        include_start = hubs.find(include_marker)
-        include_end = hubs.find("\n    </include>", include_start)
-        if include_start < 0 or include_end < 0:
-            raise RuntimeError("Could not locate %s for app info isolation" % include_name)
-        info_block = hubs[include_start:include_end]
-        control_marker = "        <control type=\"group\">"
-        guard = "            <visible>!String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true)</visible>\n"
-        if guard.strip() in info_block:
-            raise RuntimeError("%s already has the app info guard" % include_name)
-        if info_block.count(control_marker) < 1:
-            raise RuntimeError("Could not locate %s outer group" % include_name)
-        info_block = info_block.replace(control_marker, control_marker + "\n" + guard.rstrip("\n"), 1)
-        hubs = hubs[:include_start] + info_block + hubs[include_end:]
-    spotlight_start = hubs.find('    <include name="Hub_Spotlight_List">')
-    spotlight_end = hubs.find('    <include name="Hub_Window_Side_Slide_Animation">', spotlight_start)
-    if spotlight_start < 0 or spotlight_end < 0:
-        raise RuntimeError("Could not locate the Arctic Fuse spotlight list include")
-    spotlight_block = hubs[spotlight_start:spotlight_end]
-    focus_hooks = (
-        '<onfocus>SetProperty(TMDbHelper.WidgetContainer,301,$PARAM[window])</onfocus>',
-        '<onfocus condition="Integer.IsEqual(Container(301).NumItems,0)">SetFocus(300)</onfocus>',
-        '<onfocus condition="!Integer.IsEqual(Container(301).NumItems,0)">SetFocus(311)</onfocus>',
-    )
-    guarded_hooks = (
-        '<onfocus condition="String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing))">SetProperty(TMDbHelper.WidgetContainer,301,$PARAM[window])</onfocus>',
-        '<onfocus condition="String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing)) + Integer.IsEqual(Container(301).NumItems,0)">SetFocus(300)</onfocus>',
-        '<onfocus condition="String.IsEmpty(Window(Home).Property(AppSpotlight.Refreshing)) + !Integer.IsEqual(Container(301).NumItems,0)">SetFocus(311)</onfocus>',
-    )
-    for old_hook, new_hook in zip(focus_hooks, guarded_hooks):
-        if spotlight_block.count(old_hook) != 1:
-            raise RuntimeError("Could not safely guard the Arctic Fuse spotlight focus hook")
-        spotlight_block = spotlight_block.replace(old_hook, new_hook, 1)
-    hubs = hubs[:spotlight_start] + spotlight_block + hubs[spotlight_end:]
-    marker = '    <include name="Hub_Spotlight_List">'
-    if hubs.count(marker) != 1 or 'name="Home_Spotlight_Content"' in hubs:
-        raise RuntimeError("Could not safely extend the Arctic Fuse Home spotlight variables")
-    variables = """    <variable name="AppSpotlight_Background">
-        <value condition="!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)) + !String.IsEmpty(Container(308).ListItem.Art(fanart))">$INFO[Container(308).ListItem.Art(fanart)]</value>
-        <value>$INFO[Container.ListItem.Property(KodiHome.SpotlightBackdrop)]</value>
-    </variable>
-    <include name="KodiHome_App_Spotlight_Info">
-        <control type="group">
-            <top>280</top>
-            <visible>!$EXP[Exp_InfoDialogs]</visible>
-            <visible>!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath))</visible>
-            <visible>!String.IsEmpty(Container(308).ListItem.Title)</visible>
-            <include>Info_Panel_Dimensions</include>
-            <include content="Info_Panel">
-                <param name="container">Container(308).</param>
-                <param name="visible">true</param>
-                <param name="visible_line">true</param>
-                <param name="visible_plot">true</param>
-                <param name="visible_meta">true</param>
-            </include>
-        </control>
-    </include>
-
-"""
-    hubs = hubs.replace(marker, variables + marker, 1)
-    generic = """<include content="Hub_Spotlight_List" condition="!String.IsEmpty(Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Target)) + $PARAM[spotlight]">
-                <param name="window">$PARAM[window]</param>
-                <param name="content">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Path)]</param>
-                <param name="sortby">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.SortMethod)]</param>
-                <param name="sortorder">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.SortOrder)]</param>
-                <param name="target">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Target)]</param>
-                <param name="limit">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Limit)]</param>
-            </include>"""
-    if hubs.count(generic) != 1:
-        raise RuntimeError("Home spotlight list block mismatch")
-    # Keep the native spotlight source independent of the launcher hero.
-    label = '<param name="label">$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Label),, ]</param>'
-    if hubs.count(label) != 1:
-        raise RuntimeError("Spotlight label marker mismatch")
-    hubs = hubs.replace(label, '<param name="label">$INFO[Window($PARAM[window]).Property(AppSpotlight.Label),, ]$INFO[Skin.String(HomeSwitcher.$PARAM[window].Spotlight.Label),, ]</param>', 1)
-    hs = hubs.find('    <include name="Hub_Spotlight">')
-    close_at = hubs.find('                <control type="group">', hs)
-    if hs < 0 or close_at < 0:
-        raise RuntimeError("Could not locate the Arctic Fuse Home spotlight body")
-    hero = """                <control type="wraplist" id="308">
-                    <visible>String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath))</visible>
-                    <content target="videos">$INFO[Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)]</content>
-                    <autoscroll time="15000">!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)) + !System.HasModalDialog</autoscroll>
-                    <orientation>horizontal</orientation>
-                    <width>1920</width>
-                    <height>1080</height>
-                    <left>0</left>
-                    <top>0</top>
-                    <itemlayout />
-                    <focusedlayout />
-                </control>
-                <!-- Kodi Home selected title artwork and full info panel. -->
-
-                <control type="image" id="317">
-                    <left>0</left>
-                    <top>0</top>
-                    <width>1920</width>
-                    <height>1080</height>
-                    <aspectratio>scale</aspectratio>
-                    <texture background="true">$VAR[AppSpotlight_Background]</texture>
-                    <visible>[!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)) | !String.IsEmpty(Container.ListItem.Property(KodiHome.SpotlightBackdrop))]</visible>
-                    <include>Background_NotVideo</include>
-                    <control type="image">
-                        <texture colordiffuse="55000000">common/white.png</texture>
-                    </control>
-                    <animation effect="fade" start="0" end="100" time="300" reversible="true">Visible</animation>
-                    <animation effect="fade" start="100" end="0" time="200" reversible="true">Hidden</animation>
-                </control>
-                <include>KodiHome_App_Spotlight_Info</include>
-"""
-    # Mount the launcher feed independently of the native spotlight visibility.
-    hero = hero.replace('<itemlayout />', '<itemlayout width="1" height="1"><control type="label"><width>1</width><height>1</height><label></label></control></itemlayout>').replace('<focusedlayout />', '<focusedlayout width="1" height="1"><control type="label"><width>1</width><height>1</height><label></label></control></focusedlayout>')
-    hero = hero.replace('                    <control type="image">\n                        <texture colordiffuse="55000000">common/white.png</texture>\n                    </control>\n', '')
-    hero = hero.replace('                    <width>1920</width>\n                    <height>1080</height>', '                    <width>1</width>\n                    <height>1</height>', 1)
-    hero = hero.replace('<orientation>horizontal</orientation>', '<orientation>horizontal</orientation>', 1)
-    info = '                <include>KodiHome_App_Spotlight_Info</include>'
-    hero = hero.replace(info, '')
-    window_start = hubs.index('    <include name="Hub_Window">')
-    background_marker = '            <include>Hub_Window_Background</include>'
-    pos = hubs.index(background_marker, window_start) + len(background_marker)
-    hubs = hubs[:pos] + '\n            <include condition="true">KodiHome_Launcher_Hero</include>\n' + hubs[pos:]
-    hubs = hubs.replace(marker, '    <include name="KodiHome_Launcher_Hero">\n' + hero + '    </include>\n' + marker, 1)
-    info_pos = hubs.index('                        <!-- Info Panels -->', window_start)
-    hubs = hubs[:info_pos] + '                        <include condition="String.IsEqual($PARAM[window],home)">KodiHome_App_Spotlight_Info</include>\n' + hubs[info_pos:]
-    ET.fromstring(hubs)
-    hubs_file.write_text(hubs, encoding="utf-8")
-
-
-
 def apply_episode_art_fallback(skin_root: Path) -> None:
     """Use episode stills when Umbrella local progress items have no poster art."""
     images_file = skin_root / "1080i/script-skinvariables-images-includes.xml"
@@ -566,11 +375,9 @@ def apply_overlay(skin_root: Path) -> None:
 
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)
-    apply_app_spotlight_overlay(skin_root)
     apply_kodi_favourites_refresh_overlay(skin_root)
     apply_keep_changes_focus_overlay(skin_root)
     apply_app_background_overlay(skin_root)
-    apply_app_background_slideshow_overlay(skin_root)
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
 

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.39"
+CUSTOM_ADDON_VERSION = "0.5.40"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -187,7 +187,7 @@ def apply_app_background_overlay(skin_root: Path) -> None:
         '        <value condition="String.IsEqual(Container.ListItem.Property(KodiHome.LibraryItem),true) '
         '+ !String.IsEmpty(Container.ListItem.Art(fanart))">'
         '$INFO[Container.ListItem.Art(fanart)]</value>\n'
-        '        <value condition="String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) '
+        '        <value condition="String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true) '
         '+ !String.IsEmpty(Container.ListItem.Art(fanart))">'
         '$INFO[Container.ListItem.Art(fanart)]</value>\n'
     )
@@ -227,7 +227,7 @@ def apply_app_background_slideshow_overlay(skin_root: Path) -> None:
                 <fadetime>1500</fadetime>
                 <randomize>true</randomize>
                 <loop>yes</loop>
-                <visible>String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.BackgroundFolder)) + String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
+                <visible>String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.BackgroundFolder)) + String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath))</visible>
                 <include>Background_NotVideo</include>
             </control>
 """
@@ -363,7 +363,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
             raise RuntimeError("Could not locate %s for app info isolation" % include_name)
         info_block = hubs[include_start:include_end]
         control_marker = "        <control type=\"group\">"
-        guard = "            <visible>!String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)</visible>\n"
+        guard = "            <visible>!String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true)</visible>\n"
         if guard.strip() in info_block:
             raise RuntimeError("%s already has the app info guard" % include_name)
         if info_block.count(control_marker) < 1:
@@ -394,14 +394,14 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     if hubs.count(marker) != 1 or 'name="Home_Spotlight_Content"' in hubs:
         raise RuntimeError("Could not safely extend the Arctic Fuse Home spotlight variables")
     variables = """    <variable name="AppSpotlight_Background">
-        <value condition="!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) + !String.IsEmpty(Container(308).ListItem.Art(fanart))">$INFO[Container(308).ListItem.Art(fanart)]</value>
+        <value condition="!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)) + !String.IsEmpty(Container(308).ListItem.Art(fanart))">$INFO[Container(308).ListItem.Art(fanart)]</value>
         <value>$INFO[Container.ListItem.Property(KodiHome.SpotlightBackdrop)]</value>
     </variable>
     <include name="KodiHome_App_Spotlight_Info">
         <control type="group">
             <top>280</top>
             <visible>!$EXP[Exp_InfoDialogs]</visible>
-            <visible>!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
+            <visible>!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath))</visible>
             <visible>!String.IsEmpty(Container(308).ListItem.Title)</visible>
             <include>Info_Panel_Dimensions</include>
             <include content="Info_Panel">
@@ -436,9 +436,9 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     if hs < 0 or close_at < 0:
         raise RuntimeError("Could not locate the Arctic Fuse Home spotlight body")
     hero = """                <control type="wraplist" id="308">
-                    <visible>String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath))</visible>
-                    <content target="videos">$INFO[Container.ListItem.Property(KodiHome.LiveFeedPath)]</content>
-                    <autoscroll time="15000">!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) + !System.HasModalDialog</autoscroll>
+                    <visible>String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath))</visible>
+                    <content target="videos">$INFO[Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)]</content>
+                    <autoscroll time="15000">!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)) + !System.HasModalDialog</autoscroll>
                     <orientation>horizontal</orientation>
                     <width>1920</width>
                     <height>1080</height>
@@ -456,7 +456,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
                     <height>1080</height>
                     <aspectratio>scale</aspectratio>
                     <texture background="true">$VAR[AppSpotlight_Background]</texture>
-                    <visible>[!String.IsEmpty(Container.ListItem.Property(KodiHome.LiveFeedPath)) | !String.IsEmpty(Container.ListItem.Property(KodiHome.SpotlightBackdrop))]</visible>
+                    <visible>[!String.IsEmpty(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.LiveFeedPath)) | !String.IsEmpty(Container.ListItem.Property(KodiHome.SpotlightBackdrop))]</visible>
                     <include>Background_NotVideo</include>
                     <control type="image">
                         <texture colordiffuse="55000000">common/white.png</texture>
@@ -476,7 +476,7 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     window_start = hubs.index('    <include name="Hub_Window">')
     background_marker = '            <include>Hub_Window_Background</include>'
     pos = hubs.index(background_marker, window_start) + len(background_marker)
-    hubs = hubs[:pos] + '\n            <include condition="String.IsEqual($PARAM[window],home)">KodiHome_Launcher_Hero</include>\n' + hubs[pos:]
+    hubs = hubs[:pos] + '\n            <include condition="true">KodiHome_Launcher_Hero</include>\n' + hubs[pos:]
     hubs = hubs.replace(marker, '    <include name="KodiHome_Launcher_Hero">\n' + hero + '    </include>\n' + marker, 1)
     info_pos = hubs.index('                        <!-- Info Panels -->', window_start)
     hubs = hubs[:info_pos] + '                        <include condition="String.IsEqual($PARAM[window],home)">KodiHome_App_Spotlight_Info</include>\n' + hubs[info_pos:]
@@ -529,9 +529,9 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     block = source[start:end]
     # This shared action is also used outside hubs; limit the override to
     # the Home window and Arctic Fuse's custom hub window range.
-    scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(1101, 1120)) + "]"
+    scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(11101, 11120)) + "]"
     block = block.replace('condition="$PARAM[enable] + ', 'condition="!' + scope + ' + $PARAM[enable] + ')
-    block = block.replace('<definition>', '<definition>\n            <onback condition="$PARAM[enable] + !Player.HasMedia + ' + scope + '">ActivateWindow(Home)</onback>', 1)
+    block = block.replace('<definition>', '<definition>\n            <onback condition="$PARAM[enable] + !Player.HasMedia + ' + scope + '">ReplaceWindow(Home)</onback>', 1)
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     actions.write_text(source, encoding="utf-8")
@@ -539,7 +539,7 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     source = hubs.read_text(encoding="utf-8")
     for old in ('<onback condition="!Control.IsVisible(301) + !Player.HasMedia">$PARAM[onup]</onback>', '<onback condition="Control.IsVisible(301) + !Player.HasMedia">301</onback>', '<onback condition="!Player.HasMedia">300</onback>'):
         condition = old.split('"')[1]
-        replacement = old.replace(condition, condition + " + !" + scope) + '\n                    <onback condition="' + condition + " + " + scope + '">ActivateWindow(Home)</onback>'
+        replacement = old.replace(condition, condition + " + !" + scope) + '\n                    <onback condition="' + condition + " + " + scope + '">ReplaceWindow(Home)</onback>'
         source = source.replace(old, replacement)
     source = source.replace('<onback condition="$EXP[Exp_Navigation_OnParent] + !Player.HasMedia">', '<onback condition="$EXP[Exp_Navigation_OnParent] + !Player.HasMedia + !' + scope + '">')
     ET.fromstring(source)

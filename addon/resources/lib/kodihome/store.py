@@ -349,8 +349,7 @@ class LocalStore:
     def list_watchlist(self, bucket="all", today=None):
         """Return watchlist rows filtered as all, released, or unreleased.
 
-        Only confirmed future dates are unreleased. Missing dates are treated as
-        released so old titles do not incorrectly fill the Unreleased view.
+        Only confirmed dates enter Released or Unreleased; unknown dates remain in All.
         """
         if bucket not in ("all", "released", "unreleased"):
             raise ValueError("bucket must be 'all', 'released', or 'unreleased'")
@@ -365,7 +364,7 @@ class LocalStore:
             item = dict(row)
             release_value = _release_date_value(item.get("release_date"))
             is_unreleased = release_value is not None and release_value > today_value
-            if bucket == "released" and is_unreleased:
+            if bucket == "released" and (release_value is None or is_unreleased):
                 continue
             if bucket == "unreleased" and not is_unreleased:
                 continue

@@ -202,21 +202,37 @@ def _run_kodi_favourite(params):
         favourite = rows[index]
         kind = favourite.get("type")
         path = str(favourite.get("path") or "")
-        if kind == "window":
+        # Kodi's own favourites file preserves the original builtin, including folder return semantics.
+        command = ""
+        try:
+            import xml.etree.ElementTree as ET
+            filename = xbmcvfs.translatePath("special://profile/favourites.xml")
+            root = ET.parse(filename).getroot()
+            matches = [node for node in root.findall("favourite")
+                       if node.get("name") == favourite.get("title")]
+            if len(matches) == 1:
+                candidate = (matches[0].text or "").strip()
+                if re.match(r"^(ActivateWindow|RunAddon|RunPlugin|RunScript|PlayMedia|StartAndroidActivity)\(", candidate, re.I):
+                    command = candidate
+        except (OSError, ET.ParseError):
+            pass
+        if command:
+            pass
+        elif kind == "window":
             window = str(favourite.get("window") or "")
             parameter = str(favourite.get("windowparameter") or "")
             if not window:
                 _notify("This favourite has no Kodi window")
                 _finish()
                 return
-            command = "ActivateWindow(%s,%s)" % (window, parameter)
+            command = "ActivateWindow(%s,%s)" % (window, parameter) if parameter else "ActivateWindow(%s)" % window
         elif kind == "media" and path:
             command = 'PlayMedia("%s")' % path.replace('"', "")
         elif kind == "script" and path:
             command = 'RunScript("%s")' % path.replace('"', "")
         elif kind in ("androidapp", "android") and path:
             command = 'StartAndroidActivity("%s")' % path.replace('"', "")
-        elif kind in ("unknown", "command") and path and re.match(r"^(ActivateWindow|RunAddon|RunPlugin|RunScript|PlayMedia|StartAndroidActivity)\\(", path, re.I):
+        elif kind in ("unknown", "command") and path and re.match(r"^(ActivateWindow|RunAddon|RunPlugin|RunScript|PlayMedia|StartAndroidActivity)\(", path, re.I):
             command = path
         else:
             _notify("This Kodi Favourite type isn't supported yet: %s" % kind)

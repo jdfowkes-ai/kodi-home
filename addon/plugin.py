@@ -1779,7 +1779,8 @@ def _pick_hero_source():
     """Navigate directory listings explicitly; never launch a playable item."""
     dialog = xbmcgui.Dialog()
     stack = []
-    roots = [("Movie library", "videodb://movies/"),
+    roots = [("Kodi favourites", "hero:favourites"),
+             ("Movie library", "videodb://movies/"),
              ("TV library", "videodb://tvshows/")]
     try:
         addons = _rpc("Addons.GetAddons", {
@@ -1793,7 +1794,11 @@ def _pick_hero_source():
         current = stack[-1] if stack else ""
         if current:
             try:
-                rows = _rpc("Files.GetDirectory", {"directory": current, "media": "video"}).get("files", [])
+                if current == "hero:favourites":
+                    favourites = _rpc("Favourites.GetFavourites", {"properties": ["windowparameter", "path"]}).get("favourites", [])
+                    rows = [{"label": row.get("title"), "file": row.get("windowparameter") or row.get("path") or "", "filetype": "directory"} for row in favourites if row.get("type") == "window"]
+                else:
+                    rows = _rpc("Files.GetDirectory", {"directory": current, "media": "video"}).get("files", [])
             except Exception:
                 _notify("Unable to open this folder")
                 stack.pop()
@@ -1802,14 +1807,19 @@ def _pick_hero_source():
                        for row in rows if row.get("filetype") == "directory"
                        and _valid_hero_source(row.get("file", ""))
                        and "plugin.video.kodihome" not in row.get("file", "").lower()]
-            labels = ["Use this folder", "Back"] + [name for name, _ in entries]
+            labels = (["Back"] if current == "hero:favourites" else ["Use this folder", "Back"]) + [name for name, _ in entries]
         else:
             entries = roots
             labels = [name for name, _ in entries]
         choice = dialog.select("Choose hero source", labels)
         if choice < 0:
             return None
-        if current:
+        if current == "hero:favourites":
+            if choice == 0:
+                stack.pop()
+                continue
+            choice -= 1
+        elif current:
             if choice == 0:
                 return current
             if choice == 1:

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.68"
+CUSTOM_ADDON_VERSION = "0.5.69"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -518,6 +518,50 @@ def apply_launcher_context_overlay(skin_root: Path) -> None:
     dialog.write_text(updated, encoding="utf-8")
 
 
+def apply_hide_left_menu(skin_root: Path) -> None:
+    """Optional left navigation suppression; keep the native Options dialog."""
+    flag = "Skin.HasSetting(KodiHome.HideLeftMenu)"
+    settings = skin_root / "1080i/Includes_SkinSettings.xml"
+    source = settings.read_text(encoding="utf-8")
+    start = source.index('<include name="SkinSettings_Items_Home">')
+    pos = source.index('<include content="Settings_Button" description="Position">', start)
+    toggle = """<include content="Settings_Button" description="Hide left navigation">
+            <param name="help">Hide the left menu. Use Back on the top Home widget to open Options.</param>
+            <param name="window">skinsettings</param>
+            <param name="baseid">$PARAM[baseid]</param>
+            <param name="id">098</param>
+            <param name="control">radiobutton</param>
+            <label>Hide left navigation menu</label>
+            <selected>Skin.HasSetting(KodiHome.HideLeftMenu)</selected>
+            <onclick>Skin.ToggleSetting(KodiHome.HideLeftMenu)</onclick>
+        </include>
+        """
+    source = source[:pos] + toggle + source[pos:]
+    ET.fromstring(source)
+    settings.write_text(source, encoding="utf-8")
+    home = skin_root / "1080i/Includes_Home.xml"
+    source = home.read_text(encoding="utf-8")
+    start = source.index('<include name="Home_Switcher_Vert">')
+    pos = source.index('<control type="group">', start) + len('<control type="group">')
+    source = source[:pos] + '<visible>!' + flag + '</visible>' + source[pos:]
+    # If native navigation receives focus, immediately return to widgets.
+    marker = '<onfocus>SetProperty(HomeSwitcher.IsVisible,True,Home)</onfocus>'
+    source = source.replace(marker, '<onfocus condition="!' + flag + '">' + 'SetProperty(HomeSwitcher.IsVisible,True,Home)</onfocus>\n                <onfocus condition="' + flag + '">ClearProperty(HomeSwitcher.IsVisible,Home)</onfocus>\n                <onfocus condition="' + flag + '">$VAR[Hub_Action_Reset]</onfocus>', 1)
+    ET.fromstring(source)
+    home.write_text(source, encoding="utf-8")
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    source = hubs.read_text(encoding="utf-8")
+    for name in ("Hub_VertMenu", "Hub_Window_Side_Slide", "Hub_Submenu_Fade"):
+        start = source.index('<include name="' + name + '">')
+        end = source.index('</include>\n    </include>', start) if name == "Hub_Window_Side_Slide" else source.index('    </include>\n\n    <include name=', start)
+        block = source[start:end]
+        block = block.replace('!String.IsEmpty(Window(Home).Property(HomeSwitcher.IsVisible))', '[!' + flag + ' + !String.IsEmpty(Window(Home).Property(HomeSwitcher.IsVisible))]')
+        source = source[:start] + block + source[end:]
+    source = source.replace('<onleft condition="Skin.HasSetting(HomeSwitcher.Vertical)">SetFocus(300)</onleft>', '<onleft condition="Skin.HasSetting(HomeSwitcher.Vertical) + !' + flag + '">SetFocus(300)</onleft>')
+    ET.fromstring(source)
+    hubs.write_text(source, encoding="utf-8")
+
+
 def apply_overlay(skin_root: Path) -> None:
     addon_xml = skin_root / "addon.xml"
     if not addon_xml.is_file():
@@ -547,6 +591,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
     apply_home_back_menu(skin_root)
+    apply_hide_left_menu(skin_root)
 
     for relative_path, payload in assets.items():
         destination = skin_root / relative_path

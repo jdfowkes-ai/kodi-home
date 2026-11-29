@@ -1342,7 +1342,9 @@ def _hub_tile(group_id, key, label, hubs):
     item.setProperty("KodiHome.SpotlightLabel", label)
     item.setProperty("app_spotlight_logo", logo or "")
     item.addContextMenuItems(_context([
-        ("Add hub", _url(action="hub_add", group_id=group_id)),
+        ("Shortcut options", _url(action="launcher_context", target=target)),
+            ("Add Android app", _url(action="launcher_add_android", group_id=group_id)),
+            ("Add hub", _url(action="hub_add", group_id=group_id)),
         ("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
         ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key)),
     ]))
@@ -1426,6 +1428,8 @@ def _app_group(group_id):
             "plot": "",
         })
         item.addContextMenuItems(_context([
+            ("Shortcut options", _url(action="launcher_context", target=target)),
+            ("Add Android app", _url(action="launcher_add_android", group_id=group_id)),
             ("Add hub", _url(action="hub_add", group_id=group_id)),
             ("Rename app", _url(
                 action="app_rename",
@@ -1566,8 +1570,8 @@ def _launcher_add_android(group_id):
     xbmc.executebuiltin("Container.Refresh")
 
 
-def _launcher_context():
-    target = xbmcgui.Window(10000).getProperty("KodiHome.ContextTarget")
+def _launcher_context(target=""):
+    target = target or xbmcgui.Window(10000).getProperty("KodiHome.ContextTarget")
     xbmcgui.Window(10000).clearProperty("KodiHome.ContextTarget")
     parsed = urlparse(target)
     if parsed.scheme != "plugin" or parsed.netloc != ADDON_ID:
@@ -2561,7 +2565,7 @@ def main():
     elif action == "app_choose_group":
         _choose_app_group()
     elif action == "launcher_context":
-        _launcher_context()
+        _launcher_context(params.get("target", ""))
     elif action == "launcher_add_android":
         _launcher_add_android(int(params.get("group_id", 0)))
     elif action == "app_picker":

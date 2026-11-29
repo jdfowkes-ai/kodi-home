@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.37"
+CUSTOM_ADDON_VERSION = "0.5.38"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -520,6 +520,23 @@ def apply_episode_art_fallback(skin_root: Path) -> None:
     images_file.write_text(source, encoding="utf-8")
 
 
+def apply_hub_back_navigation(skin_root: Path) -> None:
+    """Return from hub widgets to Home without remapping global Back."""
+    actions = skin_root / "1080i/Includes_Actions.xml"
+    source = actions.read_text(encoding="utf-8")
+    start = source.index('    <include name="Action_Widget_OnBack">')
+    end = source.index('</include>', start)
+    block = source[start:end]
+    # This shared action is also used outside hubs; limit the override to
+    # the Home window and Arctic Fuse's custom hub window range.
+    scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(11101, 11110)) + "]"
+    block = block.replace('condition="$PARAM[enable] + ', 'condition="!' + scope + ' + $PARAM[enable] + ')
+    block = block.replace('<definition>', '<definition>\n            <onback condition="$PARAM[enable] + !Player.HasMedia + ' + scope + '">ActivateWindow(Home)</onback>', 1)
+    source = source[:start] + block + source[end:]
+    ET.fromstring(source)
+    actions.write_text(source, encoding="utf-8")
+
+
 def apply_overlay(skin_root: Path) -> None:
     addon_xml = skin_root / "addon.xml"
     if not addon_xml.is_file():
@@ -546,6 +563,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_app_background_overlay(skin_root)
     apply_app_background_slideshow_overlay(skin_root)
     apply_episode_art_fallback(skin_root)
+    apply_hub_back_navigation(skin_root)
 
     for relative_path, payload in assets.items():
         destination = skin_root / relative_path

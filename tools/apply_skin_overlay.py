@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.38"
+CUSTOM_ADDON_VERSION = "0.5.39"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -529,7 +529,7 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     block = source[start:end]
     # This shared action is also used outside hubs; limit the override to
     # the Home window and Arctic Fuse's custom hub window range.
-    scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(11101, 11110)) + "]"
+    scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(1101, 1120)) + "]"
     block = block.replace('condition="$PARAM[enable] + ', 'condition="!' + scope + ' + $PARAM[enable] + ')
     block = block.replace('<definition>', '<definition>\n            <onback condition="$PARAM[enable] + !Player.HasMedia + ' + scope + '">ActivateWindow(Home)</onback>', 1)
     source = source[:start] + block + source[end:]

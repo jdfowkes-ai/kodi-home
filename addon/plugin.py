@@ -1679,7 +1679,7 @@ def _set_app_umbrella_feed(params):
 def _app_filtered_feed(params):
     """Proxy an add-on video directory while hiding its pagination button."""
     path = str(params.get("path") or "").strip()
-    if not APP_FEED_PATH_RE.fullmatch(path) or "plugin.video.kodihome" in path.lower():
+    if not _valid_hero_source(path) or "plugin.video.kodihome" in path.lower():
         _notify("Invalid app content feed")
         _finish()
         return
@@ -1724,25 +1724,64 @@ def _app_filtered_feed(params):
     _finish()
 
 
+def _valid_hero_source(path):
+    return bool(APP_FEED_PATH_RE.fullmatch(path) or
+                re.fullmatch(r"videodb://[A-Za-z0-9_./%?=&+%-]*", path))
+
+
+def _pick_hero_source():
+    """Navigate directory listings explicitly; never launch a playable item."""
+    dialog = xbmcgui.Dialog()
+    stack = []
+    roots = [("Movie library", "videodb://movies/"),
+             ("TV library", "videodb://tvshows/")]
+    try:
+        addons = _rpc("Addons.GetAddons", {
+            "type": "xbmc.addon.video", "enabled": True,
+            "properties": ["name"]}).get("addons", [])
+        roots.extend((row.get("name") or row["addonid"], "plugin://" + row["addonid"] + "/")
+                     for row in addons if row.get("addonid") != ADDON_ID)
+    except Exception:
+        pass
+    while True:
+        current = stack[-1] if stack else ""
+        if current:
+            try:
+                rows = _rpc("Files.GetDirectory", {"directory": current, "media": "video"}).get("files", [])
+            except Exception:
+                _notify("Unable to open this folder")
+                stack.pop()
+                continue
+            entries = [(row.get("label") or row.get("file"), row.get("file", ""))
+                       for row in rows if row.get("filetype") == "directory"
+                       and _valid_hero_source(row.get("file", ""))
+                       and "plugin.video.kodihome" not in row.get("file", "").lower()]
+            labels = ["Use this folder", "Back"] + [name for name, _ in entries]
+        else:
+            entries = roots
+            labels = [name for name, _ in entries]
+        choice = dialog.select("Choose hero source", labels)
+        if choice < 0:
+            return None
+        if current:
+            if choice == 0:
+                return current
+            if choice == 1:
+                stack.pop()
+                continue
+            choice -= 2
+        stack.append(entries[choice][1])
+
+
 def _edit_app_feed(params):
     package_name = params.get("package", "")
     if not ANDROID_PACKAGE_RE.fullmatch(package_name):
-        _notify("Invalid Android package name")
         return
-    app = next((row for row in STORE.list_apps() if row["package_name"] == package_name), None)
-    if not app:
-        _notify("App not found")
-        return
-    default_path = app.get("feed_path") or _default_app_feed(app)
-    feed_path = xbmcgui.Dialog().input(
-        "Kodi content feed path",
-        defaultt=default_path,
-    ).strip()
-    if feed_path and not APP_FEED_PATH_RE.fullmatch(feed_path):
-        _notify("Enter a Kodi plugin:// feed path")
+    feed_path = _pick_hero_source()
+    if feed_path is None:
         return
     STORE.update_app_feed(package_name, feed_path)
-    _notify("Live content feed saved" if feed_path else "Live content feed cleared")
+    _notify("Hero source saved")
     xbmc.executebuiltin("Container.Refresh")
 
 

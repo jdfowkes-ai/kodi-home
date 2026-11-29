@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.52"
+CUSTOM_ADDON_VERSION = "0.5.53"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -139,11 +139,11 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="04888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="18383838">$PARAM[diffuse]</texture>
                             <visible>![$PARAM[selected]]</visible>
                         </control>
                         <control type="image">
-                            <texture colordiffuse="08888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="20383838">$PARAM[diffuse]</texture>
                             <visible>$PARAM[selected]</visible>
                         </control>
                         <control type="image">
@@ -184,6 +184,13 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
 """
     block = block[:icon_start] + tile + block[icon_end:]
     block = block.replace(backing, '<include content="Object_Control" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
+    block = block.replace('<include content="Object_ItemBack">', '<include content="Object_ItemBack" condition="!String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
+    block = block.replace('<include content="Object_SelectBox" condition="$PARAM[selected]">', '<include content="Object_SelectBox" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
+    block = block.replace('                    <include content="Object_ProgressLine">', '''                    <control type="image">
+                        <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
+                        <include>Texture_SelectBox_Thin</include>
+                    </control>
+                    <include content="Object_ProgressLine">''', 1)
     updated = source[:start] + block + source[end:]
     ET.fromstring(updated)
     layouts_file.write_text(updated, encoding="utf-8")
@@ -383,7 +390,7 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<label>$INFO[Container(301).ListItem.Title]</label></control>'
         '<control type="group"><top>135</top>'
         '<include content="Info_Line"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="colordiffuse">main_fg</param><param name="visible">true</param></include></control>'
-        '<control type="textbox"><top>195</top><width>1050</width><height>95</height><font>font_main</font>'
+        '<control type="textbox"><top>215</top><width>1050</width><height>75</height><font>font_main</font>'
         '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
         '<label>$INFO[Container(301).ListItem.Plot]</label></control></control>'
     )

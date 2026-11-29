@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.45"
+CUSTOM_ADDON_VERSION = "0.5.46"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -126,6 +126,11 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
     if icon_start < 0 or icon_end < 0 or "KodiHome.AppTile" in block:
         raise RuntimeError("Arctic Fuse square widget layout has an unexpected structure")
     original_icon = block[icon_start:icon_end]
+    # Suppress the native opaque selection backing only for launcher tiles.
+    backing = '<include content="Object_Control" condition="$PARAM[selected]">'
+    if block.count(backing) != 1:
+        raise RuntimeError("Unexpected square selection backing")
+    # Apply after the icon replacement so offsets remain valid.
     tile = """                    <control type="group">
                         <visible>!String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
 """+original_icon+"""                    </control>
@@ -134,16 +139,16 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="55444444">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="22888888">$PARAM[diffuse]</texture>
                             <visible>![$PARAM[selected]]</visible>
                         </control>
                         <control type="image">
-                            <texture colordiffuse="66888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="38888888">$PARAM[diffuse]</texture>
                             <visible>$PARAM[selected]</visible>
                         </control>
                         <control type="image">
                             <left>4</left><right>4</right><top>4</top><bottom>4</bottom>
-                            <texture colordiffuse="18444444">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="14000000">$PARAM[diffuse]</texture>
                         </control>
                         <control type="image">
                             <width>68%</width>
@@ -178,6 +183,7 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                     </control>
 """
     block = block[:icon_start] + tile + block[icon_end:]
+    block = block.replace(backing, '<include content="Object_Control" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
     updated = source[:start] + block + source[end:]
     ET.fromstring(updated)
     layouts_file.write_text(updated, encoding="utf-8")

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.50"
+CUSTOM_ADDON_VERSION = "0.5.51"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -139,16 +139,16 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="0C888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="04888888">$PARAM[diffuse]</texture>
                             <visible>![$PARAM[selected]]</visible>
                         </control>
                         <control type="image">
-                            <texture colordiffuse="18888888">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="08888888">$PARAM[diffuse]</texture>
                             <visible>$PARAM[selected]</visible>
                         </control>
                         <control type="image">
                             <left>4</left><right>4</right><top>4</top><bottom>4</bottom>
-                            <texture colordiffuse="14000000">$PARAM[diffuse]</texture>
+                            <texture colordiffuse="04000000">$PARAM[diffuse]</texture>
                         </control>
                         <control type="image">
                             <width>68%</width>
@@ -364,33 +364,12 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
 
 
 def apply_native_apps_spotlight(skin_root: Path) -> None:
+    """Never render launcher artwork in the combined hero."""
     hubs = skin_root / "1080i/Includes_Hubs.xml"
     source = hubs.read_text(encoding="utf-8")
-    active = "Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
-    start = source.index('<include name="Hub_Spotlight_Info">')
-    end = source.index('</include>\n\n    <include name="Hub_Spotlight_Button">', start)
-    block = source[start:end]
-    block = block.replace('<visible>$EXP[Hub_Spotlight_Visible_Expression]</visible>', '<visible>[$EXP[Hub_Spotlight_Visible_Expression] | [' + active + ']]</visible>')
-    block = block.replace('String.IsEmpty(Window(Home).Property(Background.ShowOverlay))</param>', '[String.IsEmpty(Window(Home).Property(Background.ShowOverlay)) | [' + active + ']]</param>')
-    normal = block.replace('<visible>!$EXP[Exp_InfoDialogs]</visible>', '<visible>!$EXP[Exp_InfoDialogs] + ![' + active + ']</visible>')
-    compact = (
-        '<control type="group"><top>105</top><left>80</left><width>1050</width>'
-        '<visible>[' + active + '] + !$EXP[Exp_InfoDialogs]</visible>'
-        '<control type="image"><width>520</width><height>125</height><aspectratio align="left">keep</aspectratio>'
-        '<texture>$INFO[Container(301).ListItem.Art(clearlogo)]</texture></control>'
-        '<control type="label"><width>1050</width><height>100</height><font>font_main_bold</font>'
-        '<visible>String.IsEmpty(Container(301).ListItem.Art(clearlogo))</visible>'
-        '<label>$INFO[Container(301).ListItem.Title]</label></control>'
-        '<control type="group"><top>135</top>'
-        '<include content="Info_Line"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="colordiffuse">main_fg</param><param name="visible">true</param></include></control>'
-        '<control type="textbox"><top>195</top><width>1050</width><height>95</height><font>font_main</font>'
-        '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
-        '<label>$INFO[Container(301).ListItem.Plot]</label></control></control>'
-    )
-    source = source[:start] + normal + compact + source[end:]
     start = source.index('<include name="Hub_Combined_Info">')
     pos = source.index('<control type="group">', start) + len('<control type="group">')
-    source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]
+    source = source[:pos] + '\n            <visible>!String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)</visible>' + source[pos:]
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
 

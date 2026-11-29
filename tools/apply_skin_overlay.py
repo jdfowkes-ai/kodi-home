@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.41"
+CUSTOM_ADDON_VERSION = "0.5.42"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -184,12 +184,8 @@ def apply_app_background_overlay(skin_root: Path) -> None:
     if "KodiHome.AppTile" in source[source.index(marker):source.index("</variable>", source.index(marker))]:
         raise RuntimeError("Kodi Home app background rule is already present")
     values = (
-        '        <value condition="String.IsEqual(Container.ListItem.Property(KodiHome.LibraryItem),true) '
-        '+ !String.IsEmpty(Container.ListItem.Art(fanart))">'
-        '$INFO[Container.ListItem.Art(fanart)]</value>\n'
-        '        <value condition="String.IsEqual(Container($INFO[Window.Property(TMDbHelper.WidgetContainer)]).ListItem.Property(KodiHome.AppTile),true) '
-        '+ !String.IsEmpty(Container.ListItem.Art(fanart))">'
-        '$INFO[Container.ListItem.Art(fanart)]</value>\n'
+        '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Art(fanart))">$INFO[Container(301).ListItem.Art(fanart)]</value>\n'
+        '        <value condition="String.IsEqual(Container.ListItem.Property(KodiHome.LibraryItem),true) + !String.IsEmpty(Container.ListItem.Art(fanart))">$INFO[Container.ListItem.Art(fanart)]</value>\n'
     )
     updated = source.replace(marker, marker + "\n" + values, 1)
     ET.fromstring(updated)
@@ -355,6 +351,23 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     hubs.write_text(source, encoding="utf-8")
 
 
+def apply_native_apps_spotlight(skin_root: Path) -> None:
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    source = hubs.read_text(encoding="utf-8")
+    active = "Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Title)"
+    start = source.index('<include name="Hub_Spotlight_Info">')
+    end = source.index('</include>\n\n    <include name="Hub_Spotlight_Button">', start)
+    block = source[start:end]
+    block = block.replace('<visible>$EXP[Hub_Spotlight_Visible_Expression]</visible>', '<visible>[$EXP[Hub_Spotlight_Visible_Expression] | [' + active + ']]</visible>')
+    block = block.replace('String.IsEmpty(Window(Home).Property(Background.ShowOverlay))</param>', '[String.IsEmpty(Window(Home).Property(Background.ShowOverlay)) | [' + active + ']]</param>')
+    source = source[:start] + block + source[end:]
+    start = source.index('<include name="Hub_Combined_Info">')
+    pos = source.index('<control type="group">', start) + len('<control type="group">')
+    source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]
+    ET.fromstring(source)
+    hubs.write_text(source, encoding="utf-8")
+
+
 def apply_overlay(skin_root: Path) -> None:
     addon_xml = skin_root / "addon.xml"
     if not addon_xml.is_file():
@@ -378,6 +391,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_kodi_favourites_refresh_overlay(skin_root)
     apply_keep_changes_focus_overlay(skin_root)
     apply_app_background_overlay(skin_root)
+    apply_native_apps_spotlight(skin_root)
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
 

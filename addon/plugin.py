@@ -1245,7 +1245,7 @@ def _hub_logo(key, label, hub):
             break
     if category == "custom":
         category = {"1101": "movies", "1102": "tv", "1107": "pvr"}.get(key, "custom")
-    path = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("path")), "resources", "app-logos", "normalized-v4", "hub-rounded-" + category + ".png")
+    path = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("path")), "resources", "app-logos", "normalized-v4", "hub-entertainment-" + category + ".png")
     return path if xbmcvfs.exists(path) else (hub[2] if hub else "")
 
 

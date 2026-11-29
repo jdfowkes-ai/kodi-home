@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.61"
+CUSTOM_ADDON_VERSION = "0.5.62"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -383,7 +383,11 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     # the Home window and Arctic Fuse's custom hub window range.
     scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(11101, 11120)) + "]"
     block = block.replace('condition="$PARAM[enable] + ', 'condition="!' + scope + ' + $PARAM[enable] + ')
-    block = block.replace('<definition>', '<definition>\n            <onback condition="$PARAM[enable] + !Player.HasMedia + ' + scope + '">ReplaceWindow(Home)</onback>', 1)
+    first = "Integer.IsEqual(Container($PARAM[id]).CurrentItem,1)"
+    active = "$PARAM[enable] + !Player.HasMedia + " + scope
+    block = block.replace('<definition>', '<definition>\n'
+        '            <onback condition="' + active + ' + !' + first + '">SetFocus($PARAM[id],0,absolute)</onback>\n'
+        '            <onback condition="' + active + ' + ' + first + '">ReplaceWindow(Home)</onback>', 1)
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     actions.write_text(source, encoding="utf-8")

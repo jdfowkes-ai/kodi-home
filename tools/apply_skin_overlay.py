@@ -509,8 +509,7 @@ def apply_launcher_context_overlay(skin_root: Path) -> None:
     active = "String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
     rows = range(501, 511)
     checks = [(i, "String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % i) for i in rows]
-    target_actions = "
-".join(
+    target_actions = "\n".join(
         '<onload condition="' + check + ' + Integer.IsEqual(Window(Home).Property(TMDbHelper.WidgetContainer),' + str(i) + ')">SetProperty(KodiHome.ContextTarget,$INFO[Container(' + str(i) + ').ListItem.FileNameAndPath],Home)</onload>'
         for i, check in checks
     )

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.59"
+CUSTOM_ADDON_VERSION = "0.5.60"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -470,6 +470,24 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     info.write_text(source, encoding="utf-8")
 
 
+def apply_launcher_context_overlay(skin_root: Path) -> None:
+    dialog = skin_root / "1080i/DialogContextMenu.xml"
+    source = dialog.read_text(encoding="utf-8")
+    marker = "<onload>AlarmClock(Refocus,SetFocus(1001),00:00,silent)</onload>"
+    if source.count(marker) != 1:
+        raise RuntimeError("Unexpected context dialog")
+    active = "String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
+    replacement = (
+        '<onload condition="!' + active + '">AlarmClock(Refocus,SetFocus(1001),00:00,silent)</onload>\n'
+        '    <onload condition="' + active + '">SetProperty(KodiHome.ContextTarget,$INFO[Container.ListItem.FileNameAndPath],Home)</onload>\n'
+        '    <onload condition="!String.IsEmpty(Window(Home).Property(KodiHome.ContextTarget))">AlarmClock(KodiHomeContext,RunPlugin(plugin://plugin.video.kodihome/?action=launcher_context),00:00,silent)</onload>\n'
+        '    <onload condition="!String.IsEmpty(Window(Home).Property(KodiHome.ContextTarget))">Dialog.Close(contextmenu)</onload>'
+    )
+    updated = source.replace(marker, replacement)
+    ET.fromstring(updated)
+    dialog.write_text(updated, encoding="utf-8")
+
+
 def apply_overlay(skin_root: Path) -> None:
     addon_xml = skin_root / "addon.xml"
     if not addon_xml.is_file():
@@ -488,6 +506,7 @@ def apply_overlay(skin_root: Path) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(payload)
 
+    apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)
     apply_kodi_favourites_refresh_overlay(skin_root)

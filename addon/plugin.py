@@ -1528,6 +1528,69 @@ def _android_app_label(package_name):
     return " ".join(part[:1].upper() + part[1:] for part in parts) or package_name
 
 
+def _launcher_add_android(group_id):
+    group = STORE.get_app_group(group_id)
+    if not group:
+        return
+    try:
+        directories, files = xbmcvfs.listdir(ANDROID_APPS_PATH)
+    except Exception:
+        _notify("Could not read installed Android apps")
+        return
+    registered = {app["package_name"] for app in STORE.list_apps(group_id)}
+    packages = sorted({str(p).strip("/") for p in directories + files
+                       if ANDROID_PACKAGE_RE.fullmatch(str(p).strip("/"))
+                       and not str(p).endswith((".png", ".apk"))}
+                      - registered, key=lambda p: _android_app_label(p).casefold())
+    if not packages:
+        _notify("No additional Android apps available")
+        return
+    selected = xbmcgui.Dialog().select("Add Android app", [_android_app_label(p) for p in packages])
+    if selected < 0:
+        return
+    package = packages[selected]
+    STORE.add_app(package, _android_app_label(package), ANDROID_APPS_PREFIX + package + ".png", group_id)
+    xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+    xbmc.executebuiltin("Container.Refresh")
+
+
+def _launcher_context():
+    target = xbmcgui.Window(10000).getProperty("KodiHome.ContextTarget")
+    xbmcgui.Window(10000).clearProperty("KodiHome.ContextTarget")
+    parsed = urlparse(target)
+    if parsed.scheme != "plugin" or parsed.netloc != ADDON_ID:
+        return
+    params = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+    group_id = int(params.get("group_id", 0))
+    if not STORE.get_app_group(group_id):
+        return
+    action = params.get("action")
+    commands = [("Open", target),
+                ("Add Android app", _url(action="launcher_add_android", group_id=group_id)),
+                ("Add hub", _url(action="hub_add", group_id=group_id))]
+    if action == "hub_launch":
+        key = params.get("hub", "")
+        if "hub:" + key not in STORE.launcher_state(group_id):
+            return
+        commands += [("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
+                     ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key))]
+    elif action == "launch_app":
+        package = params.get("package", "")
+        app = next((a for a in STORE.list_apps(group_id) if a["package_name"] == package), None)
+        if not app:
+            return
+        commands += [("Rename app", _url(action="app_rename", package=package, title=app["title"])),
+                     ("Change app logo", _url(action="app_edit_art", package=package, field="clearlogo")),
+                     ("Change app background", _url(action="app_edit_art", package=package, field="fanart")),
+                     ("Remove from this group", _url(action="app_remove", package=package, group_id=group_id)),
+                     ("Remove app everywhere", _url(action="app_remove", package=package))]
+    else:
+        return
+    selected = xbmcgui.Dialog().select("Shortcut options", [label for label, url in commands])
+    if selected >= 0:
+        xbmc.executebuiltin("RunPlugin(%s)" % commands[selected][1])
+
+
 def _installed_app_picker(group_id):
     group = STORE.get_app_group(group_id)
     if not group:
@@ -2485,6 +2548,10 @@ def main():
         _delete_app_group(int(params.get("group_id", 0)))
     elif action == "app_choose_group":
         _choose_app_group()
+    elif action == "launcher_context":
+        _launcher_context()
+    elif action == "launcher_add_android":
+        _launcher_add_android(int(params.get("group_id", 0)))
     elif action == "app_picker":
         _installed_app_picker(int(params.get("group_id", 0)))
     elif action == "app_add":

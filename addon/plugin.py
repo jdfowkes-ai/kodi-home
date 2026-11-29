@@ -1244,7 +1244,7 @@ def _hub_logo(key, label, hub):
             break
     if category == "custom":
         category = {"1101": "movies", "1102": "tv", "1107": "pvr"}.get(key, "custom")
-    path = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("path")), "resources", "app-logos", "normalized-hubs-v7", "hub-entertainment-" + category + ".png")
+    path = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("path")), "resources", "app-logos", "normalized-hubs-v8", "hub-entertainment-" + category + ".png")
     return path if xbmcvfs.exists(path) else (hub[2] if hub else "")
 
 
@@ -1302,6 +1302,7 @@ def _hub_tile(group_id, key, label, hubs):
     else:
         item.setProperty("KodiHome.HasClearLogo", "false")
     source = _hub_hero_source(group_id, key)
+    xbmc.log("Kodi Home hero: hub=%s source_saved=%s" % (key, bool(source)), xbmc.LOGINFO)
     if source:
         feed = _app_spotlight_feed_path({"feed_path": source})
         item.setProperty("app_spotlight_path", feed)

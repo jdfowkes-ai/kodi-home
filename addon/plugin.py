@@ -1244,7 +1244,7 @@ def _hub_logo(key, label, hub):
             break
     if category == "custom":
         category = {"1101": "movies", "1102": "tv", "1107": "pvr"}.get(key, "custom")
-    path = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("path")), "resources", "app-logos", "normalized-v4", "hub-entertainment-" + category + ".png")
+    path = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("path")), "resources", "app-logos", "normalized-hubs-v7", "hub-entertainment-" + category + ".png")
     return path if xbmcvfs.exists(path) else (hub[2] if hub else "")
 
 
@@ -1281,6 +1281,8 @@ def _edit_hub_hero(params):
     if path is None:
         return
     _hub_hero_source(group_id, key, path)
+    xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+    _notify("Hero source saved" if path else "Hero source removed")
     xbmc.executebuiltin("Container.Refresh")
 
 

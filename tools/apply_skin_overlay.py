@@ -535,6 +535,15 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     actions.write_text(source, encoding="utf-8")
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    source = hubs.read_text(encoding="utf-8")
+    for old in ('<onback condition="!Control.IsVisible(301) + !Player.HasMedia">$PARAM[onup]</onback>', '<onback condition="Control.IsVisible(301) + !Player.HasMedia">301</onback>', '<onback condition="!Player.HasMedia">300</onback>'):
+        condition = old.split('"')[1]
+        replacement = old.replace(condition, condition + " + !" + scope) + '\n                    <onback condition="' + condition + " + " + scope + '">ActivateWindow(Home)</onback>'
+        source = source.replace(old, replacement)
+    source = source.replace('<onback condition="$EXP[Exp_Navigation_OnParent] + !Player.HasMedia">', '<onback condition="$EXP[Exp_Navigation_OnParent] + !Player.HasMedia + !' + scope + '">')
+    ET.fromstring(source)
+    hubs.write_text(source, encoding="utf-8")
 
 
 def apply_overlay(skin_root: Path) -> None:

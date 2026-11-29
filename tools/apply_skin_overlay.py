@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.60"
+CUSTOM_ADDON_VERSION = "0.5.61"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -398,6 +398,23 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     hubs.write_text(source, encoding="utf-8")
 
 
+def apply_home_back_menu(skin_root: Path) -> None:
+    """Reveal native navigation from Home widgets, leaving other hubs unchanged."""
+    for name in ("Includes_Actions.xml", "Includes_Hubs.xml"):
+        path = skin_root / "1080i" / name
+        source = path.read_text(encoding="utf-8")
+        import re
+        def split(match):
+            condition = match.group(1)
+            return ('<onback condition="' + condition + ' + !Window.IsActive(home)">ReplaceWindow(Home)</onback>\n'
+                    '            <onback condition="' + condition + ' + Window.IsActive(home)">SetFocus(300)</onback>')
+        source, count = re.subn(r'<onback condition="([^"]+)">ReplaceWindow\(Home\)</onback>', split, source)
+        if not count:
+            raise RuntimeError("Expected hub Back action in " + name)
+        ET.fromstring(source)
+        path.write_text(source, encoding="utf-8")
+
+
 def apply_home_transition_overlay(skin_root: Path) -> None:
     """Keep Home vertical movement reversible and avoid outgoing hero overlap."""
     hubs = skin_root / "1080i/Includes_Hubs.xml"
@@ -516,6 +533,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_home_transition_overlay(skin_root)
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
+    apply_home_back_menu(skin_root)
 
     for relative_path, payload in assets.items():
         destination = skin_root / relative_path

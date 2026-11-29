@@ -1737,7 +1737,7 @@ def _app_filtered_feed(params):
             "directory": path,
             "media": "video",
             "properties": [
-                "title", "filetype", "thumbnail", "art", "plot", "year",
+                "title", "thumbnail", "art", "plot", "year",
                 "genre", "rating", "runtime", "season", "episode",
                 "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
             ],

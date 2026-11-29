@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.64"
+CUSTOM_ADDON_VERSION = "0.5.65"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -383,13 +383,14 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     # the Home window and Arctic Fuse's custom hub window range.
     scope = "[Window.IsActive(home) | " + " | ".join("Window.IsActive(%d)" % i for i in range(11101, 11120)) + "]"
     block = block.replace('condition="$PARAM[enable] + ', 'condition="!' + scope + ' + $PARAM[enable] + ')
+    top_widget = "[[Control.IsVisible(501) + Control.HasFocus(501)] | [!Control.IsVisible(501) + Control.IsVisible(502) + Control.HasFocus(502)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + Control.IsVisible(503) + Control.HasFocus(503)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + Control.IsVisible(504) + Control.HasFocus(504)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + !Control.IsVisible(504) + Control.IsVisible(505) + Control.HasFocus(505)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + !Control.IsVisible(504) + !Control.IsVisible(505) + Control.IsVisible(506) + Control.HasFocus(506)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + !Control.IsVisible(504) + !Control.IsVisible(505) + !Control.IsVisible(506) + Control.IsVisible(507) + Control.HasFocus(507)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + !Control.IsVisible(504) + !Control.IsVisible(505) + !Control.IsVisible(506) + !Control.IsVisible(507) + Control.IsVisible(508) + Control.HasFocus(508)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + !Control.IsVisible(504) + !Control.IsVisible(505) + !Control.IsVisible(506) + !Control.IsVisible(507) + !Control.IsVisible(508) + Control.IsVisible(509) + Control.HasFocus(509)] | [!Control.IsVisible(501) + !Control.IsVisible(502) + !Control.IsVisible(503) + !Control.IsVisible(504) + !Control.IsVisible(505) + !Control.IsVisible(506) + !Control.IsVisible(507) + !Control.IsVisible(508) + !Control.IsVisible(509) + Control.IsVisible(510) + Control.HasFocus(510)]]"
     first = "Integer.IsEqual(Container($PARAM[id]).CurrentItem,1)"
     active = "$PARAM[enable] + !Player.HasMedia + " + scope
     block = block.replace('<definition>', '<definition>\n'
         '            <onback condition="' + active + ' + !' + first + '">Container.Refresh</onback>\n'
         '            <onback condition="' + active + ' + !' + first + '">SetFocus($PARAM[id],0,absolute)</onback>\n'
-        '            <onback condition="' + active + ' + ' + first + ' + Container(602).HasPrevious">SetFocus(602,0,absolute)</onback>\n'
-        '            <onback condition="' + active + ' + ' + first + ' + !Container(602).HasPrevious">ReplaceWindow(Home)</onback>', 1)
+        '            <onback condition="' + active + ' + ' + first + ' + !'+ top_widget +'">$VAR[Hub_Action_Reset]</onback>\n'
+        '            <onback condition="' + active + ' + ' + first + ' + '+ top_widget +'">ReplaceWindow(Home)</onback>', 1)
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     actions.write_text(source, encoding="utf-8")

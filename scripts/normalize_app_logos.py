@@ -92,3 +92,26 @@ for key, mark in hub_marks.items():
     canvas = Image.new('RGBA', (512,512))
     canvas.alpha_composite(image, (36,36))
     canvas.save(out / ('hub-entertainment-' + key + '.png'))
+
+# Dedicated monochrome launcher marks; separate cache namespace from hubs.
+app_marks = {"itvx":"<path d=\"M8 8H32L50 34L68 8H92L63 50L92 92H68L50 66L32 92H8L37 50Z\"/>","xbox":"<circle cx=\"50\" cy=\"50\" r=\"46\"/><path d=\"M15 21Q36 15 50 32Q64 15 85 21Q65 24 58 40Q85 68 81 84Q65 58 50 48Q35 58 19 84Q15 68 42 40Q35 24 15 21Z\" fill=\"black\"/>","google-play-store":"<path d=\"M12 8L54 49L12 91Z M17 5L70 35L58 46Z M17 95L58 54L70 65Z M62 50L75 38L94 49L75 62Z\"/>","stremio":"<path fill-rule=\"evenodd\" d=\"M50 3L97 50L50 97L3 50ZM37 28V72L73 50Z\"/>","prime-video":"<path d=\"M5 39Q47 76 86 39L82 52Q45 88 5 46Z M72 32Q88 23 97 32Q99 48 87 59L90 39Z\"/>","netflix":"<path d=\"M20 5H39V95H20ZM61 5H80V95H61ZM20 5H40L80 95H60Z\"/>","geforce-now":"<path d=\"M4 44Q46 5 95 30V79H38Q15 74 4 53L16 44Q29 67 55 67H82V40Q50 23 22 48L32 56Q49 40 66 48V59H55V54Q46 50 39 59L29 62Q12 55 4 44Z\"/>"}
+app_marks.update({
+    "bbc-iplayer": '<path d="M12 18Q8 15 8 23V77Q8 85 16 80L57 53Q62 50 57 46Z M40 5Q35 2 35 10V27L77 53Q83 57 89 51Q96 45 88 39Z M40 73V90Q40 98 48 93L89 66Q97 60 89 54L82 50Z"/>',
+    "disney-plus": '<path d="M9 24Q2 13 23 10Q69 4 91 34Q113 72 63 82Q26 90 18 63Q15 49 46 46Q76 43 75 57Q74 64 65 64" stroke="white" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M43 29Q49 25 50 39L48 87Q43 99 39 87L40 43Z"/>',
+})
+app_out = root / "normalized-v5"
+app_out.mkdir(exist_ok=True)
+for path in out.glob("*.png"):
+    if not path.stem.startswith("hub-"):
+        (app_out / path.name).write_bytes(path.read_bytes())
+for key, mark in app_marks.items():
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="white">' + mark + '</svg>'
+    image = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=440, output_height=440))).convert("RGBA")
+    alpha = ImageChops.multiply(image.getchannel("A"), image.convert("L"))
+    image = Image.new("RGBA", image.size, "white")
+    image.putalpha(alpha)
+    image = image.crop(alpha.getbbox())
+    image.thumbnail((440,420), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (512,512))
+    canvas.alpha_composite(image, ((512-image.width)//2,(512-image.height)//2))
+    canvas.save(app_out / (key + ".png"))

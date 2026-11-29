@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.44"
+CUSTOM_ADDON_VERSION = "0.5.45"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -134,7 +134,16 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="66444444">common/white.png</texture>
+                            <texture colordiffuse="55444444">$PARAM[diffuse]</texture>
+                            <visible>![$PARAM[selected]]</visible>
+                        </control>
+                        <control type="image">
+                            <texture colordiffuse="66888888">$PARAM[diffuse]</texture>
+                            <visible>$PARAM[selected]</visible>
+                        </control>
+                        <control type="image">
+                            <left>4</left><right>4</right><top>4</top><bottom>4</bottom>
+                            <texture colordiffuse="18444444">$PARAM[diffuse]</texture>
                         </control>
                         <control type="image">
                             <width>68%</width>

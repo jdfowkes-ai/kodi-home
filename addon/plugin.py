@@ -124,7 +124,6 @@ def _kodi_favourites():
         rows = _rpc(
             "Favourites.GetFavourites",
             {
-                "type": None,
                 "properties": ["path", "thumbnail", "window", "windowparameter"],
             },
         ).get("favourites", [])
@@ -192,7 +191,6 @@ def _run_kodi_favourite(params):
         rows = _rpc(
             "Favourites.GetFavourites",
             {
-                "type": None,
                 "properties": ["path", "window", "windowparameter", "thumbnail"],
             },
         ).get("favourites", [])
@@ -216,10 +214,12 @@ def _run_kodi_favourite(params):
             command = 'PlayMedia("%s")' % path.replace('"', "")
         elif kind == "script" and path:
             command = 'RunScript("%s")' % path.replace('"', "")
-        elif kind == "androidapp" and path:
+        elif kind in ("androidapp", "android") and path:
             command = 'StartAndroidActivity("%s")' % path.replace('"', "")
+        elif kind in ("unknown", "command") and path and re.match(r"^(ActivateWindow|RunAddon|RunPlugin|RunScript|PlayMedia|StartAndroidActivity)\\(", path, re.I):
+            command = path
         else:
-            _notify("This Kodi Favourite type isn't supported yet")
+            _notify("This Kodi Favourite type isn't supported yet: %s" % kind)
             _finish()
             return
         xbmc.executebuiltin(command, wait=True)
@@ -1315,8 +1315,6 @@ def _hub_tile(group_id, key, label, hubs):
     item.setProperty("app_spotlight_logo", logo or "")
     item.addContextMenuItems(_context([
         ("Add hub", _url(action="hub_add", group_id=group_id)),
-        ("Change hero source" if source else "Set hero source", _url(action="hub_edit_hero", group_id=group_id, hub=key)),
-        *([("Remove hero source", _url(action="hub_clear_hero", group_id=group_id, hub=key))] if source else []),
         ("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
         ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key)),
     ]))
@@ -1416,14 +1414,6 @@ def _app_group(group_id):
                 package=package_name,
                 field="fanart",
             )),
-            ("Change hero source" if app.get("feed_path") else "Set hero source", _url(
-                action="app_edit_feed",
-                package=package_name,
-            )),
-            *([("Remove hero source", _url(
-                action="app_clear_hero",
-                package=package_name,
-            ))] if app.get("feed_path") else []),
             ("Remove from this group", _url(
                 action="app_remove",
                 package=package_name,
@@ -1962,7 +1952,7 @@ def _umbrella_progress_metadata():
                 "media": "video",
                 "properties": [
                     "title", "year", "premiered", "plot", "genre", "art",
-                    "file", "uniqueid",
+                    "uniqueid",
                 ],
             },
         )

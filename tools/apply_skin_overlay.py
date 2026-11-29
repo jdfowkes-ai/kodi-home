@@ -470,15 +470,15 @@ def apply_app_spotlight_overlay(skin_root: Path) -> None:
     hero = hero.replace('<itemlayout />', '<itemlayout width="1" height="1"><control type="label"><width>1</width><height>1</height><label></label></control></itemlayout>').replace('<focusedlayout />', '<focusedlayout width="1" height="1"><control type="label"><width>1</width><height>1</height><label></label></control></focusedlayout>')
     hero = hero.replace('                    <control type="image">\n                        <texture colordiffuse="55000000">common/white.png</texture>\n                    </control>\n', '')
     hero = hero.replace('                    <width>1920</width>\n                    <height>1080</height>', '                    <width>1</width>\n                    <height>1</height>', 1)
-    hero = hero.replace('<orientation>horizontal</orientation>', '<orientation>horizontal</orientation>\n                    <enable>false</enable>', 1)
+    hero = hero.replace('<orientation>horizontal</orientation>', '<orientation>horizontal</orientation>', 1)
     info = '                <include>KodiHome_App_Spotlight_Info</include>'
     hero = hero.replace(info, '')
     window_start = hubs.index('    <include name="Hub_Window">')
     background_marker = '            <include>Hub_Window_Background</include>'
     pos = hubs.index(background_marker, window_start) + len(background_marker)
-    hubs = hubs[:pos] + "\\n" + hero + hubs[pos:]
+    hubs = hubs[:pos] + "\n" + hero + hubs[pos:]
     info_pos = hubs.index('                        <!-- Info Panels -->', window_start)
-    hubs = hubs[:info_pos] + '                        <include condition="String.IsEqual($PARAM[window],home)">KodiHome_App_Spotlight_Info</include>\\n' + hubs[info_pos:]
+    hubs = hubs[:info_pos] + '                        <include condition="String.IsEqual($PARAM[window],home)">KodiHome_App_Spotlight_Info</include>\n' + hubs[info_pos:]
     ET.fromstring(hubs)
     hubs_file.write_text(hubs, encoding="utf-8")
 

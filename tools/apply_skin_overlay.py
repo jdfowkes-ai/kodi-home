@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.66"
+CUSTOM_ADDON_VERSION = "0.5.67"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -407,6 +407,17 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
         replacement = old.replace(condition, condition + " + !" + scope) + '\n                    <onback condition="' + condition + " + " + scope + '">ReplaceWindow(Home)</onback>'
         source = source.replace(old, replacement)
     source = source.replace('<onback condition="$EXP[Exp_Navigation_OnParent] + !Player.HasMedia">', '<onback condition="$EXP[Exp_Navigation_OnParent] + !Player.HasMedia + !' + scope + '">')
+    ET.fromstring(source)
+    # Wrap only at the vertical grouplist boundaries in hub windows.
+    import re
+    for name in ("Hub_Widgets_Grouplist", "Hub_Combined_Widgets_Grouplist"):
+        begin = source.index('<include name="' + name + '">')
+        finish = source.index('</include>', begin)
+        part = source[begin:finish]
+        part = re.sub(r'<onup(?: condition="([^"]+)")?>(.*?)</onup>', lambda m: '<onup condition="!' + scope + (' + ' + m.group(1) if m.group(1) else '') + '">' + m.group(2) + '</onup>', part)
+        part = re.sub(r'<ondown(?: condition="([^"]+)")?>(.*?)</ondown>', lambda m: '<ondown condition="!' + scope + (' + ' + m.group(1) if m.group(1) else '') + '">' + m.group(2) + '</ondown>', part)
+        part = part.replace('<orientation>vertical</orientation>', '<onup condition="' + scope + '">602</onup>\n            <ondown condition="' + scope + '">602</ondown>\n            <orientation>vertical</orientation>', 1)
+        source = source[:begin] + part + source[finish:]
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
 

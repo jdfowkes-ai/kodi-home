@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.54"
+CUSTOM_ADDON_VERSION = "0.5.55"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -400,6 +400,19 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
+    # Launcher logos must not leak through the asynchronous cropped-logo cache.
+    info = skin_root / "1080i/Includes_Info.xml"
+    source = info.read_text(encoding="utf-8")
+    start = source.index('<include name="Info_Title">')
+    end = source.index('<include name="Info_Line">', start)
+    title = source[start:end]
+    crop = '[!String.IsEmpty($PARAM[croplogo]) + $EXP[Exp_TMDbHelper_IsCrop]]'
+    title = title.replace(crop, '[' + crop + ' + !Window.IsActive(home)]')
+    marker = '<height>info_title_h</height>'
+    title = title.replace(marker, marker + '<visible>!String.IsEqual($PARAM[container]$PARAM[listitem].Property(KodiHome.AppTile),true)</visible>', 1)
+    source = source[:start] + title + source[end:]
+    ET.fromstring(source)
+    info.write_text(source, encoding="utf-8")
 
 
 def apply_overlay(skin_root: Path) -> None:

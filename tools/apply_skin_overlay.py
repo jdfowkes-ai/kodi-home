@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.57"
+CUSTOM_ADDON_VERSION = "0.5.58"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -151,8 +151,8 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <texture colordiffuse="04000000">$PARAM[diffuse]</texture>
                         </control>
                         <control type="image">
-                            <width>58%</width>
-                            <height>31%</height>
+                            <width>46%</width>
+                            <height>25%</height>
                             <centerleft>50%</centerleft>
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
@@ -160,8 +160,8 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <visible>!String.IsEmpty($PARAM[listitem].Art(clearlogo)) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v8/)</visible>
                         </control>
                         <control type="image">
-                            <width>72%</width>
-                            <height>72%</height>
+                            <width>58%</width>
+                            <height>58%</height>
                             <centerleft>50%</centerleft>
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
@@ -183,9 +183,21 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                     </control>
 """
     block = block[:icon_start] + tile + block[icon_end:]
-    block = block.replace(backing, '<include content="Object_Control" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
-    block = block.replace('<include content="Object_ItemBack">', '<include content="Object_ItemBack" condition="!String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
-    block = block.replace('<include content="Object_SelectBox" condition="$PARAM[selected]">', '<include content="Object_SelectBox" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
+    # Include conditions are resolved when the skin loads; item properties
+    # must instead be evaluated by a runtime control visibility condition.
+    import re
+    for native in ("Object_Control", "Object_ItemBack", "Object_SelectBox"):
+        pattern = r'<include content="' + native + r'"(?: condition="[^"]*")?>.*?</include>'
+        # Object_Control contains a nested include; match its outer closing indentation.
+        pattern = r'(?m)^( +)<include content="' + native + r'"(?: condition="[^"]*")?>[\s\S]*?^\1</include>'
+        def wrap_native(match):
+            indent = match.group(1)
+            return (indent + '<control type="group">\n' +
+                    indent + '    <visible>!String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>\n' +
+                    match.group(0) + '\n' + indent + '</control>')
+        block, count = re.subn(pattern, wrap_native, block, count=1)
+        if count != 1:
+            raise RuntimeError("Missing native square layer: " + native)
     block = block.replace('                    <include content="Object_ProgressLine">', '''                    <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
                         <left>0</left><top>0</top><width>100%</width><height>3</height>

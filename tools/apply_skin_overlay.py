@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.43"
+CUSTOM_ADDON_VERSION = "0.5.44"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -134,11 +134,11 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <width>$PARAM[item_w]</width>
                         <height>$PARAM[item_h]</height>
                         <control type="image">
-                            <texture colordiffuse="A8444444">common/white.png</texture>
+                            <texture colordiffuse="66444444">common/white.png</texture>
                         </control>
                         <control type="image">
-                            <width>80%</width>
-                            <height>42%</height>
+                            <width>68%</width>
+                            <height>36%</height>
                             <centerleft>50%</centerleft>
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
@@ -146,8 +146,8 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <visible>!String.IsEmpty($PARAM[listitem].Art(clearlogo)) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v8/)</visible>
                         </control>
                         <control type="image">
-                            <width>100%</width>
-                            <height>100%</height>
+                            <width>85%</width>
+                            <height>85%</height>
                             <centerleft>50%</centerleft>
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>

@@ -139,13 +139,13 @@ for key, svg in approved.items():
     canvas.save(final_out / (key+".png"))
 
 # Normalize hub symbols independently; leave approved app artwork untouched.
-hub_out = root / "normalized-hubs-v7"
+hub_out = root / "normalized-hubs-v8"
 hub_out.mkdir(exist_ok=True)
 for path in out.glob("hub-entertainment-*.png"):
     alpha = Image.open(path).convert("RGBA").getchannel("A")
     alpha = alpha.crop(alpha.getbbox())
     w, h = alpha.size
-    factor = min(470/w, 470/h)
+    factor = min(432/w, 432/h)
     size = (round(w*factor), round(h*factor))
     mark = Image.new("RGBA", size, "white")
     mark.putalpha(alpha.resize(size, Image.Resampling.LANCZOS))

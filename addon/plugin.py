@@ -832,6 +832,9 @@ APP_BRAND_PACKAGES = {
 }
 
 APP_CLEARLOGO_FILES = {
+    "xbox": "xbox.png",
+    "xboxcloudgaming": "xbox.png",
+    "xboxgamepass": "xbox.png",
     "stremio": "stremio.svg",
     "googleplaystore": "google-play-store.svg",
     "playstore": "google-play-store.svg",
@@ -868,7 +871,7 @@ def _default_app_clearlogo(app):
         return ""
 
     addon_path = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
-    normalized = os.path.join(addon_path, "resources", "app-logos", "normalized-v4", os.path.splitext(filename)[0] + ".png")
+    normalized = os.path.join(addon_path, "resources", "app-logos", "normalized-v5", os.path.splitext(filename)[0] + ".png")
     if xbmcvfs.exists(normalized):
         return normalized
 

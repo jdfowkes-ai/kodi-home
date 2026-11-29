@@ -64,10 +64,11 @@ def _install_video_back_keymap():
     directory = xbmcvfs.translatePath("special://profile/keymaps")
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, "zz_kodihome_video_back.xml")
-    payload = '<keymap><FullscreenVideo><remote><back>Stop</back></remote><keyboard><backspace>Stop</backspace><escape>Stop</escape></keyboard></FullscreenVideo></keymap>'
+    payload = '<keymap><FullscreenVideo><remote><back>Stop</back></remote><keyboard><backspace>Stop</backspace><escape>Stop</escape><key id="61467">Stop</key></keyboard><gamepad><back>Stop</back></gamepad></FullscreenVideo></keymap>'
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as handle:
             if handle.read() == payload:
+                xbmc.executebuiltin("ReloadKeymaps")
                 return
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(payload)

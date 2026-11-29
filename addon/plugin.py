@@ -1306,6 +1306,9 @@ def _hub_tile(group_id, key, label, hubs):
         item.setProperty("app_spotlight_label", label)
         item.setProperty("app_spotlight_reload", "hub:%s:%s:%s" % (group_id, key, source))
         item.setProperty("KodiHome.LiveFeedPath", feed)
+        item.setProperty("KodiHome.SpotlightReload", "hub:%s:%s:%s" % (group_id, key, source))
+    item.setProperty("KodiHome.SpotlightLogo", logo or "")
+    item.setProperty("KodiHome.SpotlightLabel", label)
     item.setProperty("app_spotlight_logo", logo or "")
     item.addContextMenuItems(_context([
         ("Add hub", _url(action="hub_add", group_id=group_id)),
@@ -1736,7 +1739,7 @@ def _app_filtered_feed(params):
             "properties": [
                 "title", "filetype", "thumbnail", "art", "plot", "year",
                 "genre", "rating", "runtime", "season", "episode",
-                "showtitle", "mediatype", "playcount",
+                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
             ],
         }).get("files", [])
     except Exception as exc:
@@ -1756,9 +1759,15 @@ def _app_filtered_feed(params):
         info = {
             key: row[key] for key in (
                 "title", "year", "genre", "rating", "runtime", "season",
-                "episode", "showtitle", "mediatype", "playcount", "plot",
+                "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
             ) if row.get(key) not in (None, "", [], 0)
         }
+        ratings = row.get("ratings") or {}
+        imdb = ratings.get("imdb") or {}
+        if isinstance(imdb, dict) and imdb.get("rating"):
+            info["rating"] = imdb["rating"]
+        if row.get("type") in ("movie", "tvshow", "episode"):
+            info["mediatype"] = row["type"]
         if not info.get("title"):
             info["title"] = title
         if not info.get("mediatype") and not is_folder:

@@ -1238,6 +1238,10 @@ def _hub_action(params):
                 return
             STORE.launcher_state(group_id, "hub:" + key, opened=True)
             xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+            control = xbmc.getInfoLabel("Window.Property(TMDbHelper.WidgetContainer)")
+            if control.isdigit() and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id):
+                xbmc.executebuiltin("Container.Refresh")
+                xbmc.executebuiltin("SetFocus(%s,0,absolute)" % control)
             xbmc.executebuiltin(HUB_SHORTCUTS[key][1])
             return
         if action == "hub_remove":
@@ -2626,6 +2630,7 @@ def main():
                     and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == group_id):
                 home.clearProperty(flag)
                 xbmc.executebuiltin("Container.Refresh")
+                xbmc.executebuiltin("SetFocus(%s,0,absolute)" % control)
     elif action == "launch_app":
         package_name = params.get("package", "")
         if ANDROID_PACKAGE_RE.fullmatch(package_name):
@@ -2633,6 +2638,10 @@ def main():
             if group_id and STORE.get_app_group(group_id):
                 STORE.launcher_state(group_id, "app:" + package_name, opened=True)
                 xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+            control = xbmc.getInfoLabel("Window.Property(TMDbHelper.WidgetContainer)")
+            if control.isdigit() and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id):
+                xbmc.executebuiltin("Container.Refresh")
+                xbmc.executebuiltin("SetFocus(%s,0,absolute)" % control)
             xbmc.executebuiltin("StartAndroidActivity(%s)" % package_name)
         else:
             _notify("Invalid Android package name")

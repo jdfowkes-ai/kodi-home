@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.58"
+CUSTOM_ADDON_VERSION = "0.5.59"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -200,13 +200,23 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
             raise RuntimeError("Missing native square layer: " + native)
     block = block.replace('                    <include content="Object_ProgressLine">', '''                    <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <left>0</left><top>0</top><width>100%</width><height>3</height>
-                        <texture colordiffuse="B0D0D0D0">common/white.png</texture>
+                        <left>0</left><top>0</top><width>100%</width><height>1</height>
+                        <texture colordiffuse="60909090">common/white.png</texture>
                     </control>
                     <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <bottom>0</bottom><width>100%</width><height>3</height>
-                        <texture colordiffuse="B0D0D0D0">common/white.png</texture>
+                        <bottom>0</bottom><width>100%</width><height>1</height>
+                        <texture colordiffuse="60909090">common/white.png</texture>
+                    </control>
+                    <control type="image">
+                        <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
+                        <left>0</left><top>0</top><bottom>0</bottom><width>1</width>
+                        <texture colordiffuse="60909090">common/white.png</texture>
+                    </control>
+                    <control type="image">
+                        <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
+                        <right>0</right><top>0</top><bottom>0</bottom><width>1</width>
+                        <texture colordiffuse="60909090">common/white.png</texture>
                     </control>
                     <include content="Object_ProgressLine">''', 1)
     updated = source[:start] + block + source[end:]

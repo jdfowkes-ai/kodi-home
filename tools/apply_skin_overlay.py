@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.55"
+CUSTOM_ADDON_VERSION = "0.5.56"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -151,8 +151,8 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <texture colordiffuse="04000000">$PARAM[diffuse]</texture>
                         </control>
                         <control type="image">
-                            <width>68%</width>
-                            <height>36%</height>
+                            <width>58%</width>
+                            <height>31%</height>
                             <centerleft>50%</centerleft>
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
@@ -160,8 +160,8 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                             <visible>!String.IsEmpty($PARAM[listitem].Art(clearlogo)) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-v6/) + !String.Contains($PARAM[listitem].Art(clearlogo),/app-logos/normalized-hubs-v8/)</visible>
                         </control>
                         <control type="image">
-                            <width>85%</width>
-                            <height>85%</height>
+                            <width>72%</width>
+                            <height>72%</height>
                             <centerleft>50%</centerleft>
                             <centertop>50%</centertop>
                             <aspectratio>keep</aspectratio>
@@ -188,7 +188,13 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
     block = block.replace('<include content="Object_SelectBox" condition="$PARAM[selected]">', '<include content="Object_SelectBox" condition="$PARAM[selected] + !String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)">', 1)
     block = block.replace('                    <include content="Object_ProgressLine">', '''                    <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <texture border="20" colordiffuse="B0D0D0D0">common/selectbox_thin-focus-outlined.png</texture>
+                        <left>0</left><top>0</top><width>100%</width><height>3</height>
+                        <texture colordiffuse="B0D0D0D0">common/white.png</texture>
+                    </control>
+                    <control type="image">
+                        <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
+                        <bottom>0</bottom><width>100%</width><height>3</height>
+                        <texture colordiffuse="B0D0D0D0">common/white.png</texture>
                     </control>
                     <include content="Object_ProgressLine">''', 1)
     updated = source[:start] + block + source[end:]

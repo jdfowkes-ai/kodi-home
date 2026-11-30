@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.72"
+CUSTOM_ADDON_VERSION = "0.5.73"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -610,6 +610,20 @@ def apply_overlay(skin_root: Path) -> None:
     apply_hub_back_navigation(skin_root)
     apply_home_back_menu(skin_root)
     apply_hide_left_menu(skin_root)
+
+    # Give only launcher widget paths a dynamic revision suffix.
+    row_setup = skin_root / "shortcuts/generator/data/setup/widgets_row.xml"
+    source = row_setup.read_text(encoding="utf-8")
+    marker = '<rules name="widget_path">'
+    if source.count(marker) != 1:
+        raise RuntimeError("Unexpected widget path generator")
+    source = source.replace(marker, marker + '''
+        <rule>
+            <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=app_group</condition>
+            <value>{item_path}$INFO[Window(Home).Property(KodiHome.LauncherRevision.{widget_id}),&amp;amp;revision=,]</value>
+        </rule>''', 1)
+    ET.fromstring(source)
+    row_setup.write_text(source, encoding="utf-8")
 
     for relative_path, payload in assets.items():
         destination = skin_root / relative_path

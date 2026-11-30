@@ -661,6 +661,10 @@ def _folder(label, target, art=None):
 
 def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None):
     item = xbmcgui.ListItem(label=label)
+    info = dict(info)
+    runtime = info.pop("runtime", None)
+    if runtime and not info.get("duration"):
+        info["duration"] = runtime
     item.setInfo("video", info)
     item.setArt(_art(art))
     if resume:
@@ -782,6 +786,10 @@ def _play(path, info, art=None, start_seconds=0):
         return
 
     item = xbmcgui.ListItem(label=info.get("title", ""), path=path)
+    info = dict(info)
+    runtime = info.pop("runtime", None)
+    if runtime and not info.get("duration"):
+        info["duration"] = runtime
     item.setInfo("video", info)
     item.setArt(_art(art))
     item.setProperty("IsPlayable", "true")

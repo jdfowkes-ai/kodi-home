@@ -1430,29 +1430,15 @@ def _app_group(group_id):
             ("Open", target),
             ("Add Android app", _url(action="launcher_add_android", group_id=group_id)),
             ("Add hub", _url(action="hub_add", group_id=group_id)),
-            ("Rename app", _url(
+            ("Rename shortcut", _url(
                 action="app_rename",
                 package=package_name,
                 title=app["title"],
             )),
-            ("Change app logo", _url(
-                action="app_edit_art",
-                package=package_name,
-                field="clearlogo",
-            )),
-            ("Change app background", _url(
-                action="app_edit_art",
-                package=package_name,
-                field="fanart",
-            )),
-            ("Remove from this group", _url(
+            ("Remove shortcut", _url(
                 action="app_remove",
                 package=package_name,
                 group_id=group["group_id"],
-            )),
-            ("Remove app everywhere", _url(
-                action="app_remove",
-                package=package_name,
             )),
         ]))
         xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=False)

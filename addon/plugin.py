@@ -1571,8 +1571,6 @@ def _launcher_context(target=""):
                 ("Add hub", _url(action="hub_add", group_id=group_id))]
     if action == "hub_launch":
         key = params.get("hub", "")
-        if "hub:" + key not in STORE.launcher_state(group_id):
-            return
         commands += [("Rename shortcut", _url(action="hub_rename", group_id=group_id, hub=key)),
                      ("Remove shortcut", _url(action="hub_remove", group_id=group_id, hub=key))]
     elif action == "launch_app":
@@ -1580,7 +1578,7 @@ def _launcher_context(target=""):
         app = next((a for a in STORE.list_apps(group_id) if a["package_name"] == package), None)
         if not app:
             return
-        commands += [("Rename shortcut", _url(action="app_rename", package=package, title=app["title"])),
+        commands += [("Rename shortcut", _url(action="app_rename", package=package, title=app.get("title") or package)),
                      ("Remove shortcut", _url(action="app_remove", package=package, group_id=group_id))]
     else:
         return
@@ -2553,7 +2551,11 @@ def main():
     elif action == "app_choose_group":
         _choose_app_group()
     elif action == "launcher_context":
-        _launcher_context(params.get("target", ""))
+        try:
+            _launcher_context(params.get("target", ""))
+        finally:
+            if HANDLE >= 0:
+                xbmcplugin.endOfDirectory(HANDLE, succeeded=True, cacheToDisc=False)
     elif action == "launcher_add_android":
         _launcher_add_android(int(params.get("group_id", 0)))
     elif action == "app_picker":

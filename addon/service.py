@@ -159,7 +159,7 @@ def main():
             # Container.Refresh only refreshes the active media directory, not
             # the skin's cached plugin-backed widget. Recreate the skin controls
             # once, after a launcher return, so the directory is requested again.
-            xbmc.executebuiltin("Container.Refresh")
+            home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")

@@ -1814,8 +1814,19 @@ def _app_filtered_feed(params):
         _notify("Invalid app content feed")
         _finish()
         return
+    # Cache only external launcher hero listings, not playback or library state.
+    cache_key = "KodiHome.HeroCache." + hashlib.sha256(path.encode("utf-8")).hexdigest()
+    home = xbmcgui.Window(10000)
+    rows = None
     try:
-        rows = _rpc("Files.GetDirectory", {
+        cached = json.loads(home.getProperty(cache_key) or "{}")
+        if 0 <= time.time() - cached.get("time", 0) < 120:
+            rows = cached.get("rows")
+    except (ValueError, TypeError):
+        pass
+    try:
+        if rows is None:
+            rows = _rpc("Files.GetDirectory", {
             "directory": path,
             "media": "video",
             "properties": [
@@ -1823,7 +1834,9 @@ def _app_filtered_feed(params):
                 "genre", "rating", "runtime", "season", "episode",
                 "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
             ],
-        }).get("files", [])
+            }).get("files", [])
+            if rows:
+                home.setProperty(cache_key, json.dumps({"time": time.time(), "rows": rows}))
     except Exception as exc:
         xbmc.log("Kodi Home: app feed listing failed: %s" % exc, xbmc.LOGWARNING)
         _notify("Couldn't load this app's feed")

@@ -1580,16 +1580,19 @@ def _launcher_context(target=""):
         app = next((a for a in STORE.list_apps(group_id) if a["package_name"] == package), None)
         if not app:
             return
-        commands += [("Rename app", _url(action="app_rename", package=package, title=app["title"])),
-                     ("Change app logo", _url(action="app_edit_art", package=package, field="clearlogo")),
-                     ("Change app background", _url(action="app_edit_art", package=package, field="fanart")),
-                     ("Remove from this group", _url(action="app_remove", package=package, group_id=group_id)),
-                     ("Remove app everywhere", _url(action="app_remove", package=package))]
+        commands += [("Rename shortcut", _url(action="app_rename", package=package, title=app["title"])),
+                     ("Remove shortcut", _url(action="app_remove", package=package, group_id=group_id))]
     else:
         return
-    selected = xbmcgui.Dialog().select("Shortcut options", [label for label, url in commands])
+    title = xbmcgui.Window(10000).getProperty("KodiHome.ContextLabel") or "Shortcut options"
+    xbmcgui.Window(10000).clearProperty("KodiHome.ContextLabel")
+    commands.append(("Add to favourites", None))
+    selected = xbmcgui.Dialog().select(title, [label for label, url in commands])
     if selected >= 0:
-        xbmc.executebuiltin("RunPlugin(%s)" % commands[selected][1])
+        if commands[selected][1] is None:
+            _rpc("Favourites.AddFavourite", {"title": title, "type": "media", "path": target})
+        else:
+            xbmc.executebuiltin("RunPlugin(%s)" % commands[selected][1])
 
 
 def _installed_app_picker(group_id):

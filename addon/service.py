@@ -13,7 +13,7 @@ import xbmcvfs
 
 
 
-ADDON = xbmcaddon.Addon()
+ADDON = xbmcaddon.Addon("plugin.video.kodihome")
 LOG_PREFIX = "Kodi Home"
 APP_ART_CACHE_SECONDS = 6 * 60 * 60
 

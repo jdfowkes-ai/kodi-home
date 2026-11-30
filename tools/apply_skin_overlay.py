@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.70"
+CUSTOM_ADDON_VERSION = "0.5.71"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -200,22 +200,22 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
             raise RuntimeError("Missing native square layer: " + native)
     block = block.replace('                    <include content="Object_ProgressLine">', '''                    <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <left>0</left><top>0</top><width>100%</width><height>1</height>
+                        <left>0</left><top>0</top><width>100%</width><height>3</height>
                         <texture colordiffuse="60909090">common/white.png</texture>
                     </control>
                     <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <bottom>0</bottom><width>100%</width><height>1</height>
+                        <bottom>0</bottom><width>100%</width><height>3</height>
                         <texture colordiffuse="60909090">common/white.png</texture>
                     </control>
                     <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <left>0</left><top>0</top><bottom>0</bottom><width>1</width>
+                        <left>0</left><top>0</top><bottom>0</bottom><width>3</width>
                         <texture colordiffuse="60909090">common/white.png</texture>
                     </control>
                     <control type="image">
                         <visible>$PARAM[selected] + String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
-                        <right>0</right><top>0</top><bottom>0</bottom><width>1</width>
+                        <right>0</right><top>0</top><bottom>0</bottom><width>3</width>
                         <texture colordiffuse="60909090">common/white.png</texture>
                     </control>
                     <include content="Object_ProgressLine">''', 1)
@@ -483,6 +483,17 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     start = source.index('<include name="Hub_Combined_Info">')
     pos = source.index('<control type="group">', start) + len('<control type="group">')
     source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]
+    # Only wrap the spotlight's Up action on Home when an Apps row exists.
+    import re
+    rows = ["[Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, 511)]
+    scope = "Window.IsActive(home) + [" + " | ".join(rows) + "]"
+    pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
+    def spotlight_up(match):
+        original = match.group(1) + match.group(2) + " + ![" + scope + "]" + match.group(3) + match.group(4) + match.group(5)
+        if match.group(4) != "300":
+            return original
+        return original + "\n" + "\n".join('<onup condition="Window.IsActive(home) + ' + row + '">SetFocus(' + str(n) + ')</onup>' for n, row in zip(range(501, 511), rows))
+    source = re.sub(pattern, spotlight_up, source)
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
     # Launcher logos must not leak through the asynchronous cropped-logo cache.

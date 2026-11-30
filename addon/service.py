@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import threading
 import time
 
@@ -75,9 +76,45 @@ def _install_video_back_keymap():
     xbmc.executebuiltin("ReloadKeymaps")
 
 
+def _home_context():
+    window = xbmcgui.Window(10000)
+    control = window.getFocusId()
+    prefix = "Container(%d).ListItem." % control
+    target = xbmc.getInfoLabel(prefix + "FileNameAndPath")
+    if (501 <= control <= 510 and
+            xbmc.getInfoLabel(prefix + "Property(KodiHome.AppTile)") == "true" and
+            target.startswith("plugin://plugin.video.kodihome/") and
+            ("action=launch_app" in target or "action=hub_launch" in target)):
+        window.setProperty("KodiHome.ContextTarget", target)
+        window.setProperty("KodiHome.ContextLabel", xbmc.getInfoLabel(prefix + "Label"))
+        xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=launcher_context)")
+    else:
+        xbmc.executebuiltin("Action(ContextMenu)")
+
+
+def _install_home_context_keymap():
+    from xml.sax.saxutils import escape
+    directory = xbmcvfs.translatePath("special://profile/keymaps")
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "zz_kodihome_home_context.xml")
+    script = escape("RunScript(" + ADDON.getAddonInfo("path") + "/service.py,launcher_context)")
+    payload = ('<keymap><Home><keyboard><c>' + script + '</c>'
+               '<return mod="longpress">' + script + '</return></keyboard>'
+               '<remote><select mod="longpress">' + script + '</select></remote>'
+               '</Home></keymap>')
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as handle:
+            if handle.read() == payload:
+                return
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(payload)
+    xbmc.executebuiltin("ReloadKeymaps")
+
+
 def main():
     try:
         _install_video_back_keymap()
+        _install_home_context_keymap()
     except Exception as exc:
         xbmc.log("%s: video back keymap failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
@@ -130,4 +167,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "launcher_context":
+        _home_context()
+    else:
+        main()

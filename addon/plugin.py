@@ -2655,8 +2655,7 @@ def main():
                     and xbmc.getCondVisibility("Control.HasFocus(%s)" % control)
                     and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == group_id):
                 home.clearProperty(flag)
-                xbmc.executebuiltin("Container.Refresh")
-                xbmc.executebuiltin("SetFocus(%s,0,absolute)" % control)
+                home.setProperty("KodiHome.LauncherRevision.%s" % control, str(time.time()))
     elif action == "launch_app":
         package_name = params.get("package", "")
         if ANDROID_PACKAGE_RE.fullmatch(package_name):

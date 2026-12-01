@@ -482,6 +482,19 @@ def apply_home_transition_overlay(skin_root: Path) -> None:
             return original + '\n        ' + home
         block = re.sub(r'<animation effect="slide"[^>]*>Conditional</animation>', split_animation, block)
         source = source[:start] + block + source[end:]
+    start = source.index('<include name="Hub_Spotlight_Info">')
+    end = source.index('<include name="Hub_Spotlight_Button">', start)
+    block = source[start:end]
+    block = block.replace('reversible="false">Hidden</animation>', 'reversible="false" condition="!Window.IsActive(home)">Hidden</animation>')
+    source = source[:start] + block + source[end:]
+    ET.fromstring(source)
+    hubs.write_text(source, encoding="utf-8")
+
+
+def apply_native_apps_spotlight(skin_root: Path) -> None:
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    source = hubs.read_text(encoding="utf-8")
+    active = "Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
     # Keep the actual widget focused while directing metadata to the spotlight.
     widget_app = "Window.IsActive(home) + String.IsEqual(Container($PARAM[id]).ListItem.Property(KodiHome.AppTile),true)"
     focus_action = '<onfocus>SetProperty(TMDbHelper.WidgetContainer,$PARAM[id])</onfocus>'
@@ -497,19 +510,6 @@ def apply_home_transition_overlay(skin_root: Path) -> None:
     animation = animation.replace('Integer.IsEqual(Window.Property(TMDbHelper.WidgetContainer),301)',
         '[Integer.IsEqual(Window.Property(TMDbHelper.WidgetContainer),301) + ![' + active + ']]')
     source = source[:animation_start] + animation + source[animation_end:]
-    start = source.index('<include name="Hub_Spotlight_Info">')
-    end = source.index('<include name="Hub_Spotlight_Button">', start)
-    block = source[start:end]
-    block = block.replace('reversible="false">Hidden</animation>', 'reversible="false" condition="!Window.IsActive(home)">Hidden</animation>')
-    source = source[:start] + block + source[end:]
-    ET.fromstring(source)
-    hubs.write_text(source, encoding="utf-8")
-
-
-def apply_native_apps_spotlight(skin_root: Path) -> None:
-    hubs = skin_root / "1080i/Includes_Hubs.xml"
-    source = hubs.read_text(encoding="utf-8")
-    active = "Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
     start = source.index('<include name="Hub_Spotlight_Info">')
     end = source.index('</include>\n\n    <include name="Hub_Spotlight_Button">', start)
     block = source[start:end]

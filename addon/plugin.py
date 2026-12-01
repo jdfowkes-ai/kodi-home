@@ -1221,6 +1221,7 @@ def _migrate_hub_shortcuts(group_id, hubs):
 
 
 def _queue_launcher_return(group_id, kind):
+    xbmc.log("Kodi Home MRU: queue kind=%s group=%s window=%s" % (kind, group_id, xbmcgui.getCurrentWindowId()), xbmc.LOGWARNING)
     for control in range(501, 511):
         if (xbmc.getCondVisibility("Control.HasFocus(%d)" % control)
                 and xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id)):
@@ -1228,7 +1229,10 @@ def _queue_launcher_return(group_id, kind):
                 "group": group_id, "control": control, "window": xbmcgui.getCurrentWindowId(),
                 "kind": kind, "started": time.time()
             }))
+            xbmc.log("Kodi Home MRU: queued control=%s" % control, xbmc.LOGWARNING)
             break
+    else:
+        xbmc.log("Kodi Home MRU: no focused matching widget", xbmc.LOGWARNING)
 
 
 def _hub_action(params):
@@ -1379,6 +1383,7 @@ def _app_group(group_id):
     entries.extend((key, row) for key, row in state.items()
                    if key.startswith("hub:"))
     entries.sort(key=lambda entry: state.get(entry[0], {}).get("opened_at", 0), reverse=True)
+    xbmc.log("Kodi Home MRU: directory group=%s first=%s" % (group_id, entries[0][0] if entries else "empty"), xbmc.LOGWARNING)
     if not entries:
         _folder("Add hub", _url(action="hub_add", group_id=group_id))
         _folder("Add apps", _url(action="app_picker", group_id=group_id))
@@ -2662,6 +2667,7 @@ def main():
             group_id = int(params.get("group_id", 0))
             if group_id and STORE.get_app_group(group_id):
                 STORE.launcher_state(group_id, "app:" + package_name, opened=True)
+                xbmc.log("Kodi Home MRU: saved app=%s group=%s" % (package_name, group_id), xbmc.LOGWARNING)
                 xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
             _queue_launcher_return(group_id, "android")
             _finish()

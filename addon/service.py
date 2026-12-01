@@ -135,6 +135,8 @@ def main():
         if raw != previous:
             previous = raw
             away = False
+            if raw:
+                xbmc.log("Kodi Home MRU: service received launcher request", xbmc.LOGWARNING)
         if not raw:
             continue
         try:
@@ -163,6 +165,7 @@ def main():
             # the skin's cached plugin-backed widget. Recreate the skin controls
             # once, after a launcher return, so the directory is requested again.
             home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
+            xbmc.log("Kodi Home MRU: service revision control=%s group=%s" % (control, group), xbmc.LOGWARNING)
             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")

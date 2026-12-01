@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.80"
+CUSTOM_ADDON_VERSION = "0.5.81"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -482,6 +482,21 @@ def apply_home_transition_overlay(skin_root: Path) -> None:
             return original + '\n        ' + home
         block = re.sub(r'<animation effect="slide"[^>]*>Conditional</animation>', split_animation, block)
         source = source[:start] + block + source[end:]
+    # Keep the actual widget focused while directing metadata to the spotlight.
+    widget_app = "Window.IsActive(home) + String.IsEqual(Container($PARAM[id]).ListItem.Property(KodiHome.AppTile),true)"
+    focus_action = '<onfocus>SetProperty(TMDbHelper.WidgetContainer,$PARAM[id])</onfocus>'
+    if source.count(focus_action) != 2:
+        raise RuntimeError("Unexpected widget focus handlers")
+    source = source.replace(focus_action,
+        '<onfocus condition="![' + widget_app + ']">SetProperty(TMDbHelper.WidgetContainer,$PARAM[id])</onfocus>'
+        '<onfocus condition="' + widget_app + '">SetProperty(TMDbHelper.WidgetContainer,301)</onfocus>')
+    # Do not treat Apps metadata targeting as actual spotlight focus.
+    animation_start = source.index('<include name="Hub_Window_Slide_OnSpotlight">')
+    animation_end = source.index('</include>', animation_start)
+    animation = source[animation_start:animation_end]
+    animation = animation.replace('Integer.IsEqual(Window.Property(TMDbHelper.WidgetContainer),301)',
+        '[Integer.IsEqual(Window.Property(TMDbHelper.WidgetContainer),301) + ![' + active + ']]')
+    source = source[:animation_start] + animation + source[animation_end:]
     start = source.index('<include name="Hub_Spotlight_Info">')
     end = source.index('<include name="Hub_Spotlight_Button">', start)
     block = source[start:end]

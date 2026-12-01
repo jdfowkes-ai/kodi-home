@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.77"
+CUSTOM_ADDON_VERSION = "0.5.78"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -367,6 +367,14 @@ def apply_episode_art_fallback(skin_root: Path) -> None:
         block = source[start:end]
         if block.count(old) != 1:
             raise RuntimeError("Could not safely locate poster fallback in %s" % name)
+        # Prefer parent-series art for episode items, even if the provider
+        # supplies its own generic poster or season artwork.
+        prefix = {"Image_Poster_C450": "Container(450).ListItem", "Image_Poster": "ListItem", "Image_Poster_Container": "Container.ListItem"}[name]
+        parent = '<value condition="String.IsEqual(%s.DBType,episode) + !String.IsEmpty(%s.Art(tvshow.poster))">$INFO[%s.Art(tvshow.poster)]</value>' % (prefix, prefix, prefix)
+        marker = '<value condition="!String.IsEmpty(%s.Art(poster))">' % prefix
+        if marker not in block:
+            raise RuntimeError("Missing poster priority marker in %s" % name)
+        block = block.replace(marker, parent + "\n        " + marker, 1)
         source = source[:start] + block.replace(old, new, 1) + source[end:]
     ET.fromstring(source)
     images_file.write_text(source, encoding="utf-8")

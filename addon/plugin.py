@@ -2663,13 +2663,10 @@ def main():
             if group_id and STORE.get_app_group(group_id):
                 STORE.launcher_state(group_id, "app:" + package_name, opened=True)
                 xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
-            # Refresh the launcher before Android can suspend Kodi.
-            home = xbmcgui.Window(10000)
-            for control in range(501, 511):
-                if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id) and group_id:
-                    home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
             _queue_launcher_return(group_id, "android")
+            _finish()
             xbmc.executebuiltin("StartAndroidActivity(%s)" % package_name)
+            return
         else:
             _notify("Invalid Android package name")
         _finish()

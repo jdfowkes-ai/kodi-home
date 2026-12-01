@@ -163,8 +163,7 @@ def main():
             # the skin's cached plugin-backed widget. Recreate the skin controls
             # once, after a launcher return, so the directory is requested again.
             home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
-            if not android:
-                xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
+            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")
             xbmc.log("%s: launcher return refresh failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)

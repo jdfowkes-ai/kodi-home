@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.74"
+CUSTOM_ADDON_VERSION = "0.5.75"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -477,7 +477,13 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<include content="Info_Line"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="colordiffuse">main_fg</param><param name="visible">true</param></include></control>'
         '<control type="textbox"><top>215</top><width>1050</width><height>75</height><font>font_main</font>'
         '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
-        '<label>$INFO[Container(301).ListItem.Plot]</label></control></control>'
+        '<label>$INFO[Container(301).ListItem.Plot]</label></control>'
+        '<control type="grouplist"><top>310</top><width>1050</width><height>40</height><orientation>horizontal</orientation><itemgap>12</itemgap>'
+        '<include content="Info_Meta_Object"><param name="icon">flags/$VAR[Color_Directory]/ratings/imdb.png</param><param name="icon_w">52</param>'
+        '<param name="label">$INFO[Container(301).ListItem.Rating(imdb)]</param><param name="visible">!String.IsEmpty(Container(301).ListItem.Rating(imdb))</param></include>'
+        '<include content="Info_Meta_Object"><param name="icon">flags/$VAR[Color_Directory]/ratings/ends.png</param>'
+        '<param name="label">$INFO[Container(301).ListItem.EndTimeResume,$LOCALIZE[31600] ,]</param><param name="visible">!String.IsEmpty(Container(301).ListItem.EndTimeResume)</param></include>'
+        '</control></control>'
     )
     source = source[:start] + normal + compact + source[end:]
     start = source.index('<include name="Hub_Combined_Info">')

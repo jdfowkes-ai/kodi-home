@@ -144,7 +144,10 @@ def main():
             idle = xbmc.getGlobalIdleTime()
             if not same_window or idle >= 3:
                 away = True
-            if elapsed < 3 or not away or not same_window or idle >= 2:
+            android = pending.get("kind") == "android"
+            if elapsed < 3 or not same_window:
+                continue
+            if not android and (not away or idle >= 2):
                 continue
             if xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)"):
                 continue
@@ -160,7 +163,8 @@ def main():
             # the skin's cached plugin-backed widget. Recreate the skin controls
             # once, after a launcher return, so the directory is requested again.
             home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
-            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
+            if not android:
+                xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")
             xbmc.log("%s: launcher return refresh failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)

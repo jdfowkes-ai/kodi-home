@@ -659,13 +659,15 @@ def _folder(label, target, art=None):
     xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=True)
 
 
-def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None):
+def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None, imdb_rating=None):
     item = xbmcgui.ListItem(label=label)
     info = dict(info)
     runtime = info.pop("runtime", None)
     if runtime and not info.get("duration"):
         info["duration"] = runtime
     item.setInfo("video", info)
+    if imdb_rating is not None:
+        item.getVideoInfoTag().setRating(float(imdb_rating), 0, "imdb", False)
     item.setArt(_art(art))
     if resume:
         try:
@@ -1870,7 +1872,8 @@ def _app_filtered_feed(params):
         art = dict(row.get("art") or {})
         if row.get("thumbnail") and not art.get("thumb"):
             art["thumb"] = row["thumbnail"]
-        _video_item(title or "Untitled", target, info, art=art, folder=is_folder)
+        _video_item(title or "Untitled", target, info, art=art, folder=is_folder,
+                    imdb_rating=imdb.get("rating") if isinstance(imdb, dict) else None)
     _finish()
 
 

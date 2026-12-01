@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.76"
+CUSTOM_ADDON_VERSION = "0.5.77"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -481,6 +481,8 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<control type="grouplist"><top>340</top><width>1050</width><height>40</height><orientation>horizontal</orientation><itemgap>12</itemgap>'
         '<include content="Info_Meta_Object"><param name="icon">flags/$VAR[Color_Directory]/ratings/imdb.png</param><param name="icon_w">52</param>'
         '<param name="label">$INFO[Container(301).ListItem.Rating(imdb)]</param><param name="visible">!String.IsEmpty(Container(301).ListItem.Rating(imdb))</param></include>'
+        '<include content="Info_Meta_Object"><param name="icon">flags/$VAR[Color_Directory]/ratings/imdb.png</param><param name="icon_w">52</param>'
+        '<param name="label">$INFO[Window(Home).Property(TMDbHelper.ListItem.IMDb_Rating)]</param><param name="visible">String.IsEmpty(Container(301).ListItem.Rating(imdb)) + Integer.IsEqual(Window(Home).Property(TMDbHelper.WidgetContainer),301) + !String.IsEmpty(Window(Home).Property(TMDbHelper.ListItem.IMDb_Rating))</param></include>'
         '<include content="Info_Meta_Object"><param name="icon">flags/$VAR[Color_Directory]/ratings/ends.png</param>'
         '<param name="label">$INFO[Container(301).ListItem.EndTimeResume,$LOCALIZE[31600] ,]</param><param name="visible">!String.IsEmpty(Container(301).ListItem.EndTimeResume)</param></include>'
         '</control></control>'

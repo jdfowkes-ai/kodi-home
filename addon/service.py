@@ -155,6 +155,17 @@ def main():
                 continue
             control = pending["control"]
             group = str(pending["group"])
+            if android:
+                matches = [c for c in range(501, 511)
+                           if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % c) == group]
+                if not matches:
+                    continue
+                home.clearProperty("KodiHome.LauncherReturn")
+                home.clearProperty("KodiHome.LauncherDirty." + group)
+                for c in matches:
+                    home.setProperty("KodiHome.LauncherRevision.%d" % c, str(time.time()))
+                    xbmc.log("Kodi Home MRU: Android revision control=%s group=%s" % (c, group), xbmc.LOGWARNING)
+                continue
             if not xbmc.getCondVisibility("Control.HasFocus(%d)" % control):
                 continue
             if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) != group:

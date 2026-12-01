@@ -1222,6 +1222,13 @@ def _migrate_hub_shortcuts(group_id, hubs):
 
 def _queue_launcher_return(group_id, kind):
     xbmc.log("Kodi Home MRU: queue kind=%s group=%s window=%s" % (kind, group_id, xbmcgui.getCurrentWindowId()), xbmc.LOGWARNING)
+    if kind == "android":
+        xbmcgui.Window(10000).setProperty("KodiHome.LauncherReturn", json.dumps({
+            "group": group_id, "control": 0, "window": 10000,
+            "kind": kind, "started": time.time()
+        }))
+        xbmc.log("Kodi Home MRU: queued Android group without focus", xbmc.LOGWARNING)
+        return
     for control in range(501, 511):
         if (xbmc.getCondVisibility("Control.HasFocus(%d)" % control)
                 and xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) == str(group_id)):

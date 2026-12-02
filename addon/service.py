@@ -130,6 +130,8 @@ def main():
     home = xbmcgui.Window(10000)
     previous = ""
     away = False
+    widget_revisions = {}
+    pending_resets = {}
     while not monitor.waitForAbort(0.5):
         # Focus callbacks can fire before a widget's ListItem is populated.
         # Resolve the real focus after loading, without moving the selection.
@@ -158,6 +160,35 @@ def main():
                         home.setProperty(key, revision)
                 elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
+        # Reset only the currently focused row after a revision settles.
+        if xbmcgui.getCurrentWindowId() == 10000:
+            try:
+                focused = home.getFocusId()
+                now = time.monotonic()
+                for widget in range(501, 511):
+                    revision_pair = tuple(home.getProperty(key % widget) for key in (
+                        "KodiHome.WatchlistWidgetRevision.%d",
+                        "KodiHome.ManualWidgetRefresh.%d",
+                    ))
+                    old_pair = widget_revisions.get(widget)
+                    widget_revisions[widget] = revision_pair
+                    if old_pair is not None and any(new and new != old for new, old in zip(revision_pair, old_pair)):
+                        pending_resets[widget] = now
+                    if widget not in pending_resets:
+                        continue
+                    elapsed = now - pending_resets[widget]
+                    if focused != widget or elapsed > 15:
+                        pending_resets.pop(widget, None)
+                        continue
+                    if elapsed < 1.5 or xbmc.getCondVisibility(
+                            "Container(%d).IsUpdating | Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)" % widget):
+                        continue
+                    pending_resets.pop(widget, None)
+                    xbmc.executebuiltin("SetFocus(%d,0,absolute)" % widget)
+            except Exception as exc:
+                xbmc.log("%s: widget reset failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
+        else:
+            pending_resets.clear()
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:
             previous = raw

@@ -2728,7 +2728,13 @@ def main():
         home = xbmcgui.Window(10000)
         control = home.getProperty("KodiHome.FocusedWidget")
         if control.isdigit():
-            home.setProperty("KodiHome.ManualWidgetRefresh." + control, str(time.time_ns()))
+            path = xbmc.getInfoLabel("Container(%s).FolderPath" % control)
+            key = "KodiHome.ManualWidgetRefresh." + control
+            if path.startswith("plugin://plugin.video.kodihome/?"):
+                home.setProperty(key, str(time.time_ns()))
+            else:
+                home.clearProperty(key)
+                xbmc.log("Kodi Home: skipped URL revision for non-Kodi Home widget", xbmc.LOGDEBUG)
     elif action == "refresh_launcher":
         group_id = params.get("group_id", "")
         control = params.get("control", "")

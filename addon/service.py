@@ -131,6 +131,22 @@ def main():
     previous = ""
     away = False
     while not monitor.waitForAbort(0.5):
+        # Focus callbacks can fire before a widget's ListItem is populated.
+        # Resolve the real focus after loading, without moving the selection.
+        try:
+            if xbmcgui.getCurrentWindowId() == 10000 and not xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)"):
+                control = home.getFocusId()
+                is_app = (501 <= control <= 510 and
+                          xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.AppTile)" % control) == "true")
+                if is_app and home.getProperty("TMDbHelper.WidgetContainer") != "301":
+                    home.setProperty("TMDbHelper.WidgetContainer", "301")
+                    home.setProperty("KodiHome.HeroMetadataRedirect", "true")
+                elif not is_app and home.getProperty("KodiHome.HeroMetadataRedirect") == "true":
+                    if 501 <= control <= 510:
+                        home.setProperty("TMDbHelper.WidgetContainer", str(control))
+                    home.clearProperty("KodiHome.HeroMetadataRedirect")
+        except Exception:
+            pass
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:
             previous = raw

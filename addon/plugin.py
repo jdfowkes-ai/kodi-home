@@ -118,6 +118,19 @@ STORE = LocalStore(ADDON)
 
 
 
+def _kodi_favourites_browse():
+    """Expose original favourite folder paths for the widget source picker."""
+    rows = _rpc("Favourites.GetFavourites", {
+        "properties": ["path", "thumbnail", "window", "windowparameter"]
+    }).get("favourites", [])
+    for row in rows:
+        target = str(row.get("windowparameter") or row.get("path") or "")
+        if row.get("type") == "window" and target.startswith(("plugin://", "videodb://", "library://", "special://", "musicdb://")):
+            _folder(str(row.get("title") or "Favourite"), target,
+                    {"thumb": row.get("thumbnail") or ""})
+    _finish()
+
+
 def _kodi_favourites():
     """List every favourite saved by Kodi, preserving its thumbnail and type."""
     try:
@@ -2543,6 +2556,8 @@ def main():
         _browse_series()
     elif action == "apps":
         _app_groups()
+    elif action == "kodi_favourites_browse":
+        _kodi_favourites_browse()
     elif action == "kodi_favourites":
         _kodi_favourites()
     elif action == "refresh_kodi_favourites_widget":

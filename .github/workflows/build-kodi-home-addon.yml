@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "addon/**"
+      - "tests/**"
       - 'scripts/normalize_app_logos.py'
       - ".github/workflows/build-kodi-home-addon.yml"
 
@@ -20,6 +21,8 @@ jobs:
 
       - name: Validate Python syntax
         run: python3 -m compileall -q addon scripts tools
+      - name: Test Watchlist date normalization
+        run: python3 -m unittest discover -s tests -v
       - name: Test launcher migration and ordering
         run: |
           python3 - <<'PY'

@@ -182,11 +182,14 @@ def main():
                     if widget not in pending_resets:
                         continue
                     elapsed = now - pending_resets[widget]
-                    if focused != widget or elapsed > 15:
+                    if elapsed > 15:
                         pending_resets.pop(widget, None)
                         continue
                     if elapsed < 1.5 or xbmc.getCondVisibility(
                             "Container(%d).IsUpdating | Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)" % widget):
+                        continue
+                    if focused != widget:
+                        pending_resets.pop(widget, None)
                         continue
                     pending_resets.pop(widget, None)
                     xbmc.executebuiltin("SetFocus(%d,0,absolute)" % widget)

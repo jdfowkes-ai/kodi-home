@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.86"
+CUSTOM_ADDON_VERSION = "0.5.87"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -536,6 +536,12 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
 
     )
     source = source[:start] + normal + compact + source[end:]
+    # Apply revisions at runtime, including widgets generated before this update.
+    content_end = '$PARAM[content]</content>'
+    if source.count(content_end) != 2:
+        raise RuntimeError("Unexpected widget content controls")
+    source = source.replace(content_end,
+        '$PARAM[content]$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.$PARAM[id]),&amp;revision=,]</content>')
     # Metadata targeting is not equivalent to actual Spotlight focus.
     spotlight_start = source.index('<include name="Hub_Spotlight">')
     spotlight_end = source.index('<variable name="Hub_Action_Down">', spotlight_start)
@@ -734,11 +740,6 @@ def apply_overlay(skin_root: Path) -> None:
         <rule>
             <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=app_group</condition>
             <value>{item_path}$INFO[Window(Home).Property(KodiHome.LauncherRevision.{widget_id}),&amp;amp;revision=,]</value>
-        </rule>''', 1)
-    source = source.replace(marker, marker + '''
-        <rule>
-            <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=watchlist_items</condition>
-            <value>{item_path}$INFO[Window(Home).Property(KodiHome.WatchlistRevision),&amp;amp;revision=,]</value>
         </rule>''', 1)
     ET.fromstring(source)
     row_setup.write_text(source, encoding="utf-8")

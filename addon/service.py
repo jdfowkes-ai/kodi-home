@@ -147,6 +147,19 @@ def main():
                     home.clearProperty("KodiHome.HeroMetadataRedirect")
         except Exception:
             pass
+        # Existing generated widgets need not be recreated to receive revisions.
+        if xbmcgui.getCurrentWindowId() == 10000:
+            revision = home.getProperty("KodiHome.WatchlistRevision")
+            for widget in range(501, 511):
+                key = "KodiHome.WatchlistWidgetRevision.%d" % widget
+                path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
+                if not path:
+                    continue
+                if path.startswith("plugin://plugin.video.kodihome/") and "action=watchlist_items" in path:
+                    if revision and home.getProperty(key) != revision:
+                        home.setProperty(key, revision)
+                elif home.getProperty(key):
+                    home.clearProperty(key)
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:
             previous = raw

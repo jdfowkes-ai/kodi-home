@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.88"
+CUSTOM_ADDON_VERSION = "0.5.89"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -734,6 +734,21 @@ def apply_overlay(skin_root: Path) -> None:
         )
     ] + [dict(favourite_entry)]
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
+
+    # Standard rows are generated directly, not through Hub_Combined_Widget.
+    row_template = skin_root / "shortcuts/generator/data/parts/widgets_row.xmltemplate"
+    template = row_template.read_text(encoding="utf-8")
+    template = template.replace('{widget_path}</content>',
+        '{widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
+    row_template.write_text(template, encoding="utf-8")
+    widgets = skin_root / "1080i/Includes_Widgets.xml"
+    widget_source = widgets.read_text(encoding="utf-8")
+    focus = '<onfocus>SetProperty(TMDbHelper.WidgetContainer,$PARAM[id])</onfocus>'
+    if widget_source.count(focus) != 1:
+        raise RuntimeError("Unexpected standard widget focus")
+    widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    ET.fromstring(widget_source)
+    widgets.write_text(widget_source, encoding="utf-8")
 
     # Give only launcher widget paths a dynamic revision suffix.
     row_setup = skin_root / "shortcuts/generator/data/setup/widgets_row.xml"

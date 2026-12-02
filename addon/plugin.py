@@ -2225,7 +2225,24 @@ def _refresh_watchlist_metadata():
                 field = "release_date" if row["media_type"] == "movie" else "first_air_date"
                 candidate = embedded.get(field) or query.get(field, [""])[0]
                 if not isinstance(candidate, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate):
-                    continue
+                    ids = metadata.get("uniqueid")
+                    tmdb_id = (ids.get("tmdb") if isinstance(ids, dict) else None) or embedded.get("tmdb_id") or embedded.get("tmdb") or query.get("tmdb_id", query.get("tmdb", [""]))[0]
+                    if not str(tmdb_id or "").isdigit():
+                        continue
+                    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+                        continue
+                    target = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+                        "info": "details", "tmdb_type": "movie" if row["media_type"] == "movie" else "tv",
+                        "tmdb_id": tmdb_id,
+                    })
+                    result = _rpc("Files.GetDirectory", {"directory": target, "media": "video", "properties": ["premiered", "uniqueid"]})
+                    entries = result.get("files") or []
+                    matches = [entry for entry in entries if str((entry.get("uniqueid") or {}).get("tmdb", "")) == str(tmdb_id)]
+                    if len(matches) != 1:
+                        continue
+                    candidate = matches[0].get("premiered")
+                    if not isinstance(candidate, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate):
+                        continue
                 from datetime import date
                 candidate = date.fromisoformat(candidate).isoformat()
                 STORE.refresh_watchlist_metadata({
@@ -2235,8 +2252,8 @@ def _refresh_watchlist_metadata():
                     "release_date": candidate,
                     "metadata": metadata,
                 })
-            except (ValueError, TypeError, AttributeError):
-                pass
+            except Exception as exc:
+                xbmc.log("Kodi Home external premiere lookup failed: %s" % exc, xbmc.LOGDEBUG)
             continue
         try:
             if row["media_type"] == "movie":

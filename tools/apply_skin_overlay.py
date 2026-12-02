@@ -742,6 +742,15 @@ def apply_overlay(skin_root: Path) -> None:
     if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
                for entry in default_choices):
         default_choices.insert(0, dict(favourite_entry))
+    # Edit JSON can start in a category-specific grouping rather than the root.
+    for grouping, choices in config.items():
+        if not grouping.startswith(("grouping://shortcuts/default/", "grouping://shortcuts/widgets/")):
+            continue
+        if not isinstance(choices, list):
+            continue
+        if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
+                   for entry in choices):
+            choices.insert(0, dict(favourite_entry))
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

@@ -133,6 +133,7 @@ def main():
     away = False
     widget_revisions = {}
     pending_resets = {}
+    previous_widget = None
     while not monitor.waitForAbort(0.5):
         if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
             next_metadata_refresh = time.monotonic() + 3600
@@ -170,6 +171,12 @@ def main():
             try:
                 focused = home.getFocusId()
                 now = time.monotonic()
+                modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
+                if not modal:
+                    current_widget = focused if 501 <= focused <= 510 else None
+                    if previous_widget is not None and previous_widget != current_widget:
+                        pending_resets[previous_widget] = now
+                    previous_widget = current_widget
                 for widget in range(501, 511):
                     revision_pair = tuple(home.getProperty(key % widget) for key in (
                         "KodiHome.WatchlistWidgetRevision.%d",
@@ -194,7 +201,9 @@ def main():
             except Exception as exc:
                 xbmc.log("%s: widget reset failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
         else:
-            pending_resets.clear()
+            if previous_widget is not None:
+                pending_resets[previous_widget] = time.monotonic()
+            previous_widget = None
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:
             previous = raw

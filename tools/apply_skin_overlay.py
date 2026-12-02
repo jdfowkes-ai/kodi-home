@@ -530,7 +530,7 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
         '<label>$INFO[Container(301).ListItem.Plot]</label></control>'
         '<control type="group"><top>330</top><width>1050</width><height>60</height>'
-        '<include content="Info_Meta"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="service">ListItem</param></include>'
+        '<include content="Info_Meta"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="service">ListItem</param><param name="metadata_match">[[!String.IsEmpty(Container(301).ListItem.UniqueId(tmdb)) + String.IsEqual(Container(301).ListItem.UniqueId(tmdb),Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_id))] | [String.IsEmpty(Container(301).ListItem.UniqueId(tmdb)) + !String.IsEmpty(Container(301).ListItem.Property(tmdb_id)) + String.IsEqual(Container(301).ListItem.Property(tmdb_id),Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_id))]] + [[String.IsEqual(Container(301).ListItem.DBType,movie) + String.IsEqual(Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_type),movie)] | [String.IsEqual(Container(301).ListItem.DBType,tvshow) + String.IsEqual(Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_type),tv)]]</param></include>'
         '</control>'
         '</control>'
 

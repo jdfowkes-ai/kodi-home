@@ -694,6 +694,21 @@ def apply_overlay(skin_root: Path) -> None:
     apply_app_background_overlay(skin_root)
     apply_native_apps_spotlight(skin_root)
     apply_home_transition_overlay(skin_root)
+    # Prefer explicit date formatting supplied by TMDbHelper.
+    labels_path = skin_root / "1080i" / "Includes_Labels.xml"
+    labels = labels_path.read_text(encoding="utf-8")
+    for scope in ("ListItem", "Player"):
+        for field in ("Next_Aired", "Last_Aired"):
+            prop = f"Window(Home).Property(TMDbHelper.{scope}.{field})"
+            custom = f"Window(Home).Property(TMDbHelper.{scope}.{field}.custom)"
+            original = f'<value condition="!String.IsEmpty({prop})">$INFO[{prop}]</value>'
+            preferred = f'<value condition="!String.IsEmpty({custom})">$INFO[{custom}]</value>'
+            if labels.count(original) != 1:
+                raise RuntimeError(f"Unexpected status date label: {prop}")
+            labels = labels.replace(original, preferred + "\n        " + original)
+    ET.fromstring(labels)
+    labels_path.write_text(labels, encoding="utf-8")
+
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
     apply_home_back_menu(skin_root)

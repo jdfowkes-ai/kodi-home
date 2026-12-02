@@ -2214,6 +2214,29 @@ def _refresh_watchlist_metadata():
     for row in STORE.list_watchlist("all"):
         db_id = row.get("kodi_db_id")
         if int(db_id or 0) <= 0:
+            # Recover explicit ISO premiere metadata embedded in the saved source.
+            # Never execute a playback URL or infer a premiere from an episode date.
+            try:
+                metadata = row.get("metadata") or {}
+                query = parse_qs(urlparse(metadata.get("source_path") or "").query)
+                embedded = json.loads(query.get("meta", ["{}"])[0])
+                if not isinstance(embedded, dict):
+                    continue
+                field = "release_date" if row["media_type"] == "movie" else "first_air_date"
+                candidate = embedded.get(field) or query.get(field, [""])[0]
+                if not isinstance(candidate, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate):
+                    continue
+                from datetime import date
+                candidate = date.fromisoformat(candidate).isoformat()
+                STORE.refresh_watchlist_metadata({
+                    "item_key": row["item_key"],
+                    "title": row["title"],
+                    "year": row.get("year"),
+                    "release_date": candidate,
+                    "metadata": metadata,
+                })
+            except (ValueError, TypeError, AttributeError):
+                pass
             continue
         try:
             if row["media_type"] == "movie":

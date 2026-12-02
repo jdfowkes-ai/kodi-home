@@ -1619,6 +1619,7 @@ def _launcher_context(target=""):
         return
     title = xbmcgui.Window(10000).getProperty("KodiHome.ContextLabel") or "Shortcut options"
     xbmcgui.Window(10000).clearProperty("KodiHome.ContextLabel")
+    commands.append(("Refresh widget", _url(action="refresh_widget")))
     commands.append(("Add to favourites", None))
     selected = xbmcgui.Dialog().select(title, [label for label, url in commands])
     if selected >= 0:
@@ -2263,21 +2264,21 @@ def _watchlist_items(bucket):
         source_path = str(metadata.get("source_path") or "")
         if row["media_type"] == "tvshow" and int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="watchlist_show", key=row["item_key"])
-            _video_item(row["title"], target, info, art=metadata.get("art"), context=context, folder=True)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket}, context=context, folder=True)
         elif int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="play_library", media_type="movie", db_id=row["kodi_db_id"], start=0)
-            _video_item(row["title"], target, info, art=metadata.get("art"), context=context)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket}, context=context)
         elif source_path.startswith("plugin://"):
             _video_item(
                 row["title"],
                 source_path,
                 info,
                 art=metadata.get("art"),
-                context=context,
+                properties={"KodiHome.WatchlistWidget": bucket}, context=context,
                 folder=row["media_type"] == "tvshow",
             )
         else:
-            _video_item(row["title"], "", info, art=metadata.get("art"), context=context)
+            _video_item(row["title"], "", info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket}, context=context)
     _finish()
 
 
@@ -2675,6 +2676,11 @@ def main():
     elif action in ("hub_add", "hub_rename", "hub_remove", "hub_launch"):
         _hub_action(params)
         _finish()
+    elif action == "refresh_widget":
+        home = xbmcgui.Window(10000)
+        control = home.getProperty("KodiHome.FocusedWidget")
+        if control.isdigit():
+            home.setProperty("KodiHome.ManualWidgetRefresh." + control, str(time.time_ns()))
     elif action == "refresh_launcher":
         group_id = params.get("group_id", "")
         control = params.get("control", "")

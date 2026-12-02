@@ -19,6 +19,12 @@ def _call(tag, name, default=None):
 
 
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "refresh_widget":
+        home = xbmcgui.Window(10000)
+        control = home.getProperty("KodiHome.FocusedWidget")
+        if control.isdigit():
+            home.setProperty("KodiHome.ManualWidgetRefresh." + control, str(__import__("time").time_ns()))
+        return
     if len(sys.argv) < 2 or sys.argv[1] != "add_watchlist":
         return
     selected = getattr(sys, "listitem", None)

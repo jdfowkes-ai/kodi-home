@@ -2,7 +2,7 @@
 <!-- Pre-widget-reset recovery release 0.5.66. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
-       version="0.5.110"
+       version="0.5.111"
        provider-name="jdfowkes-ai">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
@@ -16,6 +16,10 @@
             <item library="context_item.py" args="add_watchlist">
                 <label>Add to Watchlist</label>
                 <visible>[String.IsEqual(ListItem.dbtype,movie) | String.IsEqual(ListItem.dbtype,tvshow)]</visible>
+            </item>
+            <item library="context_item.py" args="refresh_widget">
+                <label>Refresh widget</label>
+                <visible>Window.IsActive(home) + !String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget))</visible>
             </item>
         </menu>
     </extension>

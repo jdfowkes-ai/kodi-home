@@ -153,12 +153,10 @@ def main():
             for widget in range(501, 511):
                 key = "KodiHome.WatchlistWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
-                if not path:
-                    continue
-                if path.startswith("plugin://plugin.video.kodihome/") and "action=watchlist_items" in path:
+                if (xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.WatchlistWidget)" % widget) or (path.startswith("plugin://plugin.video.kodihome/") and "action=watchlist_items" in path)):
                     if revision and home.getProperty(key) != revision:
                         home.setProperty(key, revision)
-                elif home.getProperty(key):
+                elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:

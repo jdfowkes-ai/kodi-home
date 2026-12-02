@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.84"
+CUSTOM_ADDON_VERSION = "0.5.85"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -563,6 +563,16 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     source = re.sub(pattern, spotlight_up, source)
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
+    # The shared slide expression also controls widget vertical positioning.
+    expressions = skin_root / "1080i/Includes_Expressions.xml"
+    expr_source = expressions.read_text(encoding="utf-8")
+    original = '<expression name="Exp_Hubs_Spotlight_SlideDown">[Integer.IsEqual(Window.Property(TMDBHelper.WidgetContainer),301)]</expression>'
+    if expr_source.count(original) != 1:
+        raise RuntimeError("Unexpected Spotlight slide expression")
+    expr_source = expr_source.replace(original,
+        '<expression name="Exp_Hubs_Spotlight_SlideDown">[Integer.IsEqual(Window.Property(TMDBHelper.WidgetContainer),301) + ![' + active + ']]</expression>')
+    ET.fromstring(expr_source)
+    expressions.write_text(expr_source, encoding="utf-8")
     # Launcher logos must not leak through the asynchronous cropped-logo cache.
     info = skin_root / "1080i/Includes_Info.xml"
     source = info.read_text(encoding="utf-8")

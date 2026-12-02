@@ -66,7 +66,7 @@ def main():
             "kodi_db_id": db_id,
             "title": title,
             "year": year,
-            "release_date": str(_call(tag, "getPremiered", "") or "") or None,
+            "release_date": str(_call(tag, "getPremieredAsW3C", "") or "") or None,
             "metadata": metadata,
         })
         xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(__import__("time").time_ns()))

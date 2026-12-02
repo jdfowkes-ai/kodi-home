@@ -2208,7 +2208,7 @@ def _refresh_watchlist_metadata():
         last = float(home.getProperty("KodiHome.WatchlistMetadataRefresh") or 0)
     except ValueError:
         last = 0
-    if 0 <= time.time() - last < 300:
+    if 0 <= time.time() - last < 3600:
         return
     home.setProperty("KodiHome.WatchlistMetadataRefresh", str(time.time()))
     for row in STORE.list_watchlist("all"):
@@ -2285,7 +2285,6 @@ def _refresh_watchlist_metadata():
 
 
 def _watchlist_items(bucket):
-    _refresh_watchlist_metadata()
     for row in STORE.list_watchlist(bucket=bucket):
         metadata = row.get("metadata") or {}
         from resources.lib.kodihome.store import _release_date_value
@@ -2699,6 +2698,13 @@ def main():
         _use_bbc_iplayer_popular_feed(params)
     elif action == "watchlist":
         _watchlist()
+    elif action == "refresh_watchlist_metadata":
+        before = STORE.list_watchlist("all")
+        _refresh_watchlist_metadata()
+        if before != STORE.list_watchlist("all"):
+            xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(time.time_ns()))
+        if HANDLE >= 0:
+            xbmcplugin.endOfDirectory(HANDLE, succeeded=True, cacheToDisc=False)
     elif action == "watchlist_items":
         _watchlist_items(params.get("bucket", "all"))
     elif action == "watchlist_show":

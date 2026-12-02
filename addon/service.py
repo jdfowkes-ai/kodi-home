@@ -128,11 +128,16 @@ def main():
     )
     worker.start()
     home = xbmcgui.Window(10000)
+    next_metadata_refresh = time.monotonic() + 90
     previous = ""
     away = False
     widget_revisions = {}
     pending_resets = {}
     while not monitor.waitForAbort(0.5):
+        if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
+            next_metadata_refresh = time.monotonic() + 3600
+            xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")
+
         # Focus callbacks can fire before a widget's ListItem is populated.
         # Resolve the real focus after loading, without moving the selection.
         try:

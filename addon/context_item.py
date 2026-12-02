@@ -63,6 +63,7 @@ def main():
             "release_date": str(_call(tag, "getPremiered", "") or "") or None,
             "metadata": metadata,
         })
+        xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(__import__("time").time_ns()))
         xbmcgui.Dialog().notification("Kodi Home", "Added to Watchlist: " + title)
     except Exception as exc:
         xbmc.log("Kodi Home context item failed: %s" % exc, xbmc.LOGERROR)

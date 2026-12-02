@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.85"
+CUSTOM_ADDON_VERSION = "0.5.86"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -734,6 +734,11 @@ def apply_overlay(skin_root: Path) -> None:
         <rule>
             <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=app_group</condition>
             <value>{item_path}$INFO[Window(Home).Property(KodiHome.LauncherRevision.{widget_id}),&amp;amp;revision=,]</value>
+        </rule>''', 1)
+    source = source.replace(marker, marker + '''
+        <rule>
+            <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=watchlist_items</condition>
+            <value>{item_path}$INFO[Window(Home).Property(KodiHome.WatchlistRevision),&amp;amp;revision=,]</value>
         </rule>''', 1)
     ET.fromstring(source)
     row_setup.write_text(source, encoding="utf-8")

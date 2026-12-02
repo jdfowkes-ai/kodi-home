@@ -2530,6 +2530,7 @@ def _add_to_watchlist(media_type, db_id):
             },
         }
     )
+    xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(__import__("time").time_ns()))
     _notify("Added to Watchlist")
     if HANDLE >= 0:
         _folder("Open Watchlist", _url(action="watchlist_items", bucket="all"))
@@ -2541,6 +2542,7 @@ def _add_to_watchlist(media_type, db_id):
 def _remove(action, params):
     if action == "remove_watchlist":
         STORE.remove_watchlist_item(params.get("key", ""))
+        xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(__import__("time").time_ns()))
     _notify("List updated")
     xbmc.executebuiltin("Container.Refresh")
 

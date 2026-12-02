@@ -714,25 +714,19 @@ def apply_overlay(skin_root: Path) -> None:
             "link": "false",
             "node": "videos",
         })
-    # The Videos shortcut is a separate browser level; expose favourites there too.
+    # Keep the native Videos hierarchy intact and expose saved Kodi folders
+    # in both the root and Default shortcut pickers.
     favourite_browser = "plugin://plugin.video.kodihome/?action=kodi_favourites_browse"
-    favourite_entry = {"name": "Favourites", "path": favourite_browser,
-                       "icon": "special://skin/extras/icons/heart.png",
+    favourite_entry = {"name": "Kodi Favourites", "path": favourite_browser,
+                       "icon": "DefaultFolder.png",
                        "link": "false", "node": "videos"}
     for entry in root_choices:
         if isinstance(entry, dict) and entry.get("path") == favourite_path:
             entry.update(favourite_entry)
-        if isinstance(entry, dict) and entry.get("path") == "library://video/":
-            entry["path"] = "grouping://shortcuts/kodihome-videos/"
-    config["grouping://shortcuts/kodihome-videos/"] = [
-        {"name": name, "path": path, "icon": icon, "link": "false", "node": "videos"}
-        for name, path, icon in (
-            ("Movies", "library://video/movies/", "DefaultMovies.png"),
-            ("TV shows", "library://video/tvshows/", "DefaultTVShows.png"),
-            ("Files", "sources://video/", "DefaultFolder.png"),
-            ("Playlists", "special://videoplaylists/", "DefaultPlaylist.png"),
-        )
-    ] + [dict(favourite_entry)]
+    default_choices = config["grouping://shortcuts/default/"]
+    if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
+               for entry in default_choices):
+        default_choices.insert(0, dict(favourite_entry))
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

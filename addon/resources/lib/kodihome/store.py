@@ -28,7 +28,7 @@ def _release_date_value(value):
     if not text:
         return None
 
-    iso_prefix = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", text)
+    iso_prefix = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T ])", text)
     if iso_prefix:
         try:
             return date(*(int(part) for part in iso_prefix.groups()))

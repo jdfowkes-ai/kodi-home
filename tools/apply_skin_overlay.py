@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.89"
+CUSTOM_ADDON_VERSION = "0.5.90"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -694,6 +694,21 @@ def apply_overlay(skin_root: Path) -> None:
     apply_app_background_overlay(skin_root)
     apply_native_apps_spotlight(skin_root)
     apply_home_transition_overlay(skin_root)
+    # Prefer explicit date formatting supplied by TMDbHelper.
+    labels_path = skin_root / "1080i" / "Includes_Labels.xml"
+    labels = labels_path.read_text(encoding="utf-8")
+    for scope in ("ListItem", "Player"):
+        for field in ("Next_Aired", "Last_Aired"):
+            prop = f"Window(Home).Property(TMDbHelper.{scope}.{field})"
+            custom = f"Window(Home).Property(TMDbHelper.{scope}.{field}.custom)"
+            original = f'<value condition="!String.IsEmpty({prop})">$INFO[{prop}]</value>'
+            preferred = f'<value condition="!String.IsEmpty({custom})">$INFO[{custom}]</value>'
+            if labels.count(original) != 1:
+                raise RuntimeError(f"Unexpected status date label: {prop}")
+            labels = labels.replace(original, preferred + "\n        " + original)
+    ET.fromstring(labels)
+    labels_path.write_text(labels, encoding="utf-8")
+
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
     apply_home_back_menu(skin_root)
@@ -714,25 +729,19 @@ def apply_overlay(skin_root: Path) -> None:
             "link": "false",
             "node": "videos",
         })
-    # The Videos shortcut is a separate browser level; expose favourites there too.
+    # Keep the native Videos hierarchy intact and expose saved Kodi folders
+    # in both the root and Default shortcut pickers.
     favourite_browser = "plugin://plugin.video.kodihome/?action=kodi_favourites_browse"
-    favourite_entry = {"name": "Favourites", "path": favourite_browser,
-                       "icon": "special://skin/extras/icons/heart.png",
+    favourite_entry = {"name": "Kodi Favourites", "path": favourite_browser,
+                       "icon": "DefaultFolder.png",
                        "link": "false", "node": "videos"}
     for entry in root_choices:
         if isinstance(entry, dict) and entry.get("path") == favourite_path:
             entry.update(favourite_entry)
-        if isinstance(entry, dict) and entry.get("path") == "library://video/":
-            entry["path"] = "grouping://shortcuts/kodihome-videos/"
-    config["grouping://shortcuts/kodihome-videos/"] = [
-        {"name": name, "path": path, "icon": icon, "link": "false", "node": "videos"}
-        for name, path, icon in (
-            ("Movies", "library://video/movies/", "DefaultMovies.png"),
-            ("TV shows", "library://video/tvshows/", "DefaultTVShows.png"),
-            ("Files", "sources://video/", "DefaultFolder.png"),
-            ("Playlists", "special://videoplaylists/", "DefaultPlaylist.png"),
-        )
-    ] + [dict(favourite_entry)]
+    default_choices = config["grouping://shortcuts/default/"]
+    if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
+               for entry in default_choices):
+        default_choices.insert(0, dict(favourite_entry))
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

@@ -2208,12 +2208,52 @@ def _refresh_watchlist_metadata():
         last = float(home.getProperty("KodiHome.WatchlistMetadataRefresh") or 0)
     except ValueError:
         last = 0
-    if 0 <= time.time() - last < 300:
+    if 0 <= time.time() - last < 3600:
         return
     home.setProperty("KodiHome.WatchlistMetadataRefresh", str(time.time()))
     for row in STORE.list_watchlist("all"):
         db_id = row.get("kodi_db_id")
         if int(db_id or 0) <= 0:
+            # Recover explicit ISO premiere metadata embedded in the saved source.
+            # Never execute a playback URL or infer a premiere from an episode date.
+            try:
+                metadata = row.get("metadata") or {}
+                query = parse_qs(urlparse(metadata.get("source_path") or "").query)
+                embedded = json.loads(query.get("meta", ["{}"])[0])
+                if not isinstance(embedded, dict):
+                    continue
+                field = "release_date" if row["media_type"] == "movie" else "first_air_date"
+                candidate = embedded.get(field) or query.get(field, [""])[0]
+                if not isinstance(candidate, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate):
+                    ids = metadata.get("uniqueid")
+                    tmdb_id = (ids.get("tmdb") if isinstance(ids, dict) else None) or embedded.get("tmdb_id") or embedded.get("tmdb") or query.get("tmdb_id", query.get("tmdb", [""]))[0]
+                    if not str(tmdb_id or "").isdigit():
+                        continue
+                    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+                        continue
+                    target = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+                        "info": "details", "tmdb_type": "movie" if row["media_type"] == "movie" else "tv",
+                        "tmdb_id": tmdb_id,
+                    })
+                    result = _rpc("Files.GetDirectory", {"directory": target, "media": "video", "properties": ["premiered", "uniqueid"]})
+                    entries = result.get("files") or []
+                    matches = [entry for entry in entries if str((entry.get("uniqueid") or {}).get("tmdb", "")) == str(tmdb_id)]
+                    if len(matches) != 1:
+                        continue
+                    candidate = matches[0].get("premiered")
+                    if not isinstance(candidate, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", candidate):
+                        continue
+                from datetime import date
+                candidate = date.fromisoformat(candidate).isoformat()
+                STORE.refresh_watchlist_metadata({
+                    "item_key": row["item_key"],
+                    "title": row["title"],
+                    "year": row.get("year"),
+                    "release_date": candidate,
+                    "metadata": metadata,
+                })
+            except Exception as exc:
+                xbmc.log("Kodi Home external premiere lookup failed: %s" % exc, xbmc.LOGDEBUG)
             continue
         try:
             if row["media_type"] == "movie":
@@ -2245,14 +2285,15 @@ def _refresh_watchlist_metadata():
 
 
 def _watchlist_items(bucket):
-    _refresh_watchlist_metadata()
     for row in STORE.list_watchlist(bucket=bucket):
         metadata = row.get("metadata") or {}
+        from resources.lib.kodihome.store import _release_date_value
+        premiere = _release_date_value(row.get("release_date"))
         info = {
             "title": row["title"],
             "mediatype": row["media_type"],
             "year": row.get("year") or 0,
-            "premiered": row.get("release_date") or "",
+            "premiered": premiere.isoformat() if premiere else "",
             "plot": metadata.get("plot") or "",
             "genre": metadata.get("genre") or [],
             "rating": metadata.get("rating") or 0,
@@ -2264,21 +2305,21 @@ def _watchlist_items(bucket):
         source_path = str(metadata.get("source_path") or "")
         if row["media_type"] == "tvshow" and int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="watchlist_show", key=row["item_key"])
-            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket}, context=context, folder=True)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context, folder=True)
         elif int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="play_library", media_type="movie", db_id=row["kodi_db_id"], start=0)
-            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket}, context=context)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context)
         elif source_path.startswith("plugin://"):
             _video_item(
                 row["title"],
                 source_path,
                 info,
                 art=metadata.get("art"),
-                properties={"KodiHome.WatchlistWidget": bucket}, context=context,
+                properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context,
                 folder=row["media_type"] == "tvshow",
             )
         else:
-            _video_item(row["title"], "", info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket}, context=context)
+            _video_item(row["title"], "", info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context)
     _finish()
 
 
@@ -2657,6 +2698,13 @@ def main():
         _use_bbc_iplayer_popular_feed(params)
     elif action == "watchlist":
         _watchlist()
+    elif action == "refresh_watchlist_metadata":
+        before = STORE.list_watchlist("all")
+        _refresh_watchlist_metadata()
+        if before != STORE.list_watchlist("all"):
+            xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(time.time_ns()))
+        if HANDLE >= 0:
+            xbmcplugin.endOfDirectory(HANDLE, succeeded=True, cacheToDisc=False)
     elif action == "watchlist_items":
         _watchlist_items(params.get("bucket", "all"))
     elif action == "watchlist_show":

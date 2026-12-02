@@ -28,28 +28,32 @@ def _release_date_value(value):
     if not text:
         return None
 
-    iso_prefix = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", text)
+    iso_prefix = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T ])", text)
     if iso_prefix:
         try:
             return date(*(int(part) for part in iso_prefix.groups()))
         except ValueError:
             return None
 
-    for pattern in (
-        "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y",
-        "%d %b %Y", "%d %B %Y",
-        "%b %d, %Y", "%B %d, %Y",
-    ):
+    # Legacy numeric dates may originate from either UK or US display settings.
+    numeric = re.fullmatch(r"(\d{1,2})([/.-])(\d{1,2})\2(\d{4})", text)
+    if numeric:
+        first, _, second, year = numeric.groups()
+        first, second, year = int(first), int(second), int(year)
+        if first <= 12 and second <= 12 and first != second:
+            return None
+        try:
+            return date(year, first, second) if second > 12 else date(year, second, first)
+        except ValueError:
+            return None
+
+    for pattern in ("%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y"):
         try:
             return datetime.strptime(text, pattern).date()
         except ValueError:
             pass
 
-    if re.fullmatch(r"\d{4}", text):
-        try:
-            return date(int(text), 1, 1)
-        except ValueError:
-            return None
+    # A year alone is not a confirmed premiere date.
     return None
 
 

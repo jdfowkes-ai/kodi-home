@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.83"
+CUSTOM_ADDON_VERSION = "0.5.84"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -536,6 +536,17 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
 
     )
     source = source[:start] + normal + compact + source[end:]
+    # Metadata targeting is not equivalent to actual Spotlight focus.
+    spotlight_start = source.index('<include name="Hub_Spotlight">')
+    spotlight_end = source.index('<variable name="Hub_Action_Down">', spotlight_start)
+    spotlight = source[spotlight_start:spotlight_end]
+    spotlight = spotlight.replace('<visible>$EXP[Hub_Spotlight_Visible_Expression]</visible>',
+        '<visible>$EXP[Hub_Spotlight_Visible_Expression] + ![' + active + ']</visible>')
+    source = source[:spotlight_start] + spotlight + source[spotlight_end:]
+    expression = '<expression name="Hub_Spotlight_Visible_Expression">'
+    expression_start = source.index(expression) + len(expression)
+    expression_end = source.index('</expression>', expression_start)
+    source = source[:expression_start] + '[' + source[expression_start:expression_end] + '] + ![' + active + ']' + source[expression_end:]
     start = source.index('<include name="Hub_Combined_Info">')
     pos = source.index('<control type="group">', start) + len('<control type="group">')
     source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]

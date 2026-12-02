@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.81"
+CUSTOM_ADDON_VERSION = "0.5.82"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -531,6 +531,15 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<label>$INFO[Container(301).ListItem.Plot]</label></control>'
         '<control type="group"><top>330</top><width>1050</width><height>60</height>'
         '<include content="Info_Meta"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="service">ListItem</param></include>'
+        '</control>'
+        '<control type="group"><top>135</top><width>1050</width><height>195</height>'
+        '<control type="image"><width>1050</width><height>195</height><texture colordiffuse="FF101010">white.png</texture></control>'
+        '<control type="label"><left>12</left><top>0</top><width>1025</width><height>31</height><font>font_main</font><label>Title: $INFO[Container(301).ListItem.Title]</label></control>'
+        '<control type="label"><left>12</left><top>31</top><width>1025</width><height>31</height><font>font_main</font><label>IMDb direct / helper: $INFO[Container(301).ListItem.Rating(imdb)] / $INFO[Window(Home).Property(TMDbHelper.ListItem.IMDb_Rating)]</label></control>'
+        '<control type="label"><left>12</left><top>62</top><width>1025</width><height>31</height><font>font_main</font><label>Target / type: $INFO[Window(Home).Property(TMDbHelper.WidgetContainer)] / $INFO[Container(301).ListItem.DBType]</label></control>'
+        '<control type="label"><left>12</left><top>93</top><width>1025</width><height>31</height><font>font_main</font><label>IDs IMDb / TMDb: $INFO[Container(301).ListItem.UniqueID(imdb)] / $INFO[Container(301).ListItem.UniqueID(tmdb)]</label></control>'
+        '<control type="label"><left>12</left><top>124</top><width>1025</width><height>31</height><font>font_main</font><label>Premiered / aired: $INFO[Container(301).ListItem.Premiered] / $INFO[Container(301).ListItem.Aired]</label></control>'
+        '<control type="label"><left>12</left><top>155</top><width>1025</width><height>31</height><font>font_main</font><label>Status / next aired: $INFO[Window(Home).Property(TMDbHelper.ListItem.Status)] / $INFO[Window(Home).Property(TMDbHelper.ListItem.NextAired)]</label></control>'
         '</control></control>'
     )
     source = source[:start] + normal + compact + source[end:]

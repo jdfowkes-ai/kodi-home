@@ -2042,58 +2042,7 @@ def _edit_app_background_folder(params):
 
 
 
-def _diagnostics_menu():
-    _folder("Capture Home metadata (20 seconds)", _url(action="diagnostics_capture"))
-    _folder("Inspect Watchlist release dates", _url(action="diagnostics_dates"))
-    _finish()
-
-
-def _diagnostics_dates():
-    from datetime import date
-    lines = ["Local date: " + date.today().isoformat()]
-    for bucket in ("released", "unreleased"):
-        for row in STORE.list_watchlist(bucket=bucket):
-            metadata = row.get("metadata") or {}
-            lines.append(json.dumps({
-                "bucket": bucket, "title": row.get("title"),
-                "type": row.get("media_type"), "stored_date": row.get("release_date"),
-                "metadata_premiered": metadata.get("premiered"),
-                "metadata_release_date": metadata.get("release_date"),
-                "year": row.get("year")
-            }, ensure_ascii=False))
-    xbmcgui.Dialog().textviewer("Watchlist date diagnostics", "\n".join(lines))
-    _finish()
-
-
-def _diagnostics_capture():
-    _finish()
-    xbmcgui.Dialog().ok("Kodi Home diagnostics", "After closing this message, return to Home and highlight the affected Apps tile. Capture runs for 20 seconds.")
-    monitor = xbmc.Monitor()
-    labels = ["Title", "DBType", "Premiered", "Aired", "Rating(imdb)", "Year", "MPAA", "UniqueID(imdb)", "UniqueID(tmdb)"]
-    home = xbmcgui.Window(10000)
-    samples = []
-    for _ in range(20):
-        sample = {"time": time.strftime("%Y-%m-%d %H:%M:%S"),
-                  "window": xbmcgui.getCurrentWindowId(),
-                  "metadata_target": home.getProperty("TMDbHelper.WidgetContainer"),
-                  "focused": xbmc.getInfoLabel("System.CurrentControlID"),
-                  "spotlight": {key: xbmc.getInfoLabel("Container(301).ListItem." + key) for key in labels},
-                  "helper": {key: home.getProperty("TMDbHelper.ListItem." + key) for key in ("IMDb_Rating", "Status", "NextAired", "TMDb_ID", "IMDb_ID")}}
-        samples.append(sample)
-        if monitor.waitForAbort(1):
-            break
-    report = json.dumps(samples, ensure_ascii=False, indent=2)
-    path = xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo("profile"))
-    os.makedirs(path, exist_ok=True)
-    with open(os.path.join(path, "diagnostics.json"), "w", encoding="utf-8") as handle:
-        handle.write(report)
-    for sample in samples:
-        xbmc.log("Kodi Home diagnostic: " + json.dumps(sample, ensure_ascii=False), xbmc.LOGINFO)
-    xbmcgui.Dialog().notification("Kodi Home", "Diagnostic capture saved", time=4000)
-
-
 def _root():
-    _folder("Diagnostics", _url(action="diagnostics"))
     _folder("Browse Series", _url(action="browse_series"))
     _folder("Apps", _url(action="apps"))
     _folder("Kodi Favourites", _url(action="kodi_favourites"))
@@ -2590,12 +2539,6 @@ def main():
 
     if action == "root":
         _root()
-    elif action == "diagnostics":
-        _diagnostics_menu()
-    elif action == "diagnostics_dates":
-        _diagnostics_dates()
-    elif action == "diagnostics_capture":
-        _diagnostics_capture()
     elif action == "browse_series":
         _browse_series()
     elif action == "apps":

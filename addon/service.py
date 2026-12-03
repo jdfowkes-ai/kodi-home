@@ -177,6 +177,10 @@ def main():
         if xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119:
             try:
                 _update_hero_date(home)
+            except Exception:
+                home.clearProperty("KodiHome.HeroDateSource")
+                home.clearProperty("KodiHome.HeroDateUK")
+            try:
                 prefix = "Container(301).ListItem."
                 kind = xbmc.getInfoLabel(prefix + "DBType")
                 tmdb = xbmc.getInfoLabel(prefix + "UniqueID(tmdb)") or xbmc.getInfoLabel(prefix + "Property(tmdb_id)")
@@ -194,8 +198,9 @@ def main():
                     home.setProperty("KodiHome.SpotlightWatchlistIcon", "special://skin/extras/icons/bookmark.png" if saved else "special://skin/extras/icons/bookmark-regular.png")
                     spotlight_signature = signature
             except Exception:
-                home.clearProperty("KodiHome.HeroDateSource")
-                home.clearProperty("KodiHome.HeroDateUK")
+                home.clearProperty("KodiHome.SpotlightWatchlistLabel")
+                home.clearProperty("KodiHome.SpotlightWatchlistIcon")
+                spotlight_signature = None
 
         if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
             next_metadata_refresh = time.monotonic() + 3600

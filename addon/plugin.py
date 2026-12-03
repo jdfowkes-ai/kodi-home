@@ -2558,6 +2558,53 @@ def _library_entry(media_type, db_id):
     _finish()
 
 
+def _spotlight_watchlist():
+    """Toggle the actual Spotlight movie or series, never the focused row."""
+    prefix = "Container(301).ListItem."
+    def label(field):
+        return xbmc.getInfoLabel(prefix + field)
+    media_type = label("DBType")
+    if media_type not in ("movie", "tvshow"):
+        _notify("Spotlight title is not a movie or series")
+        return
+    tmdb = label("UniqueID(tmdb)") or label("Property(tmdb_id)")
+    db_id = label("DBID")
+    db_id = int(db_id) if db_id.isdigit() else 0
+    title = label("Title")
+    if not title or not (tmdb.isdigit() or db_id > 0):
+        _notify("Spotlight title has no reliable identifier")
+        return
+    matches = []
+    for row in STORE.list_watchlist("all"):
+        if row["media_type"] != media_type:
+            continue
+        ids = (row.get("metadata") or {}).get("uniqueid") or {}
+        if (tmdb.isdigit() and str(ids.get("tmdb", "")) == tmdb) or (db_id > 0 and int(row.get("kodi_db_id") or 0) == db_id):
+            matches.append(row)
+    if matches:
+        for row in matches:
+            STORE.remove_watchlist_item(row["item_key"])
+        _notify("Removed from Watchlist")
+    else:
+        from resources.lib.kodihome.store import _release_date_value
+        premiere = _release_date_value(label("Premiered"))
+        year = label("Year")
+        STORE.add_watchlist_item({
+            "item_key": "%s:tmdb:%s" % (media_type, tmdb) if tmdb.isdigit() else "%s:%s" % (media_type, db_id),
+            "media_type": media_type,
+            "kodi_db_id": db_id or None,
+            "title": title,
+            "year": int(year) if year.isdigit() else None,
+            "release_date": premiere.isoformat() if premiere else None,
+            "metadata": {"uniqueid": {"tmdb": tmdb} if tmdb.isdigit() else {},
+                         "source_path": label("FolderPath"),
+                         "plot": label("Plot"),
+                         "art": {k: label("Art(%s)" % k) for k in ("poster", "fanart", "clearlogo")}},
+        })
+        _notify("Added to Watchlist")
+    xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(time.time_ns()))
+
+
 def _add_to_watchlist(media_type, db_id):
     if media_type == "movie":
         item = _movie_details(db_id)
@@ -2730,6 +2777,8 @@ def main():
         _library_items(params.get("media_type", "movie"))
     elif action == "library_entry":
         _library_entry(params.get("media_type", "movie"), int(params.get("db_id", 0)))
+    elif action == "spotlight_watchlist":
+        _spotlight_watchlist()
     elif action == "add_watchlist":
         _add_to_watchlist(params.get("media_type", "movie"), int(params.get("db_id", 0)))
     elif action.startswith("remove_"):

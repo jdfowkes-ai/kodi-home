@@ -553,6 +553,33 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     spotlight = source[spotlight_start:spotlight_end]
     spotlight = spotlight.replace('<visible>$EXP[Hub_Spotlight_Visible_Expression]</visible>',
         '<visible>$EXP[Hub_Spotlight_Visible_Expression] + ![' + active + ']</visible>')
+    # Insert a Watchlist toggle between Play and Information.
+    info_button = '<param name="id">312</param>'
+    pos = spotlight.index(info_button)
+    start_button = spotlight.rfind('<include content="Hub_Spotlight_Button_Circle">', 0, pos)
+    if start_button < 0:
+        raise RuntimeError("Spotlight information button not found")
+    bookmark = """
+                    <include content="Hub_Spotlight_Button_Circle">
+                        <param name="id">318</param>
+                        <param name="groupid">328</param>
+                        <param name="label">Watchlist</param>
+                        <param name="image">special://skin/extras/icons/bookmark.png</param>
+                        <param name="size">60</param>
+                        <param name="bordersize">0</param>
+                        <param name="left">20</param>
+                        <param name="max">160</param>
+                        <onclick>RunPlugin(plugin://plugin.video.kodihome/?action=spotlight_watchlist)</onclick>
+                        <include content="Hub_Spotlight_Button">
+                            <param name="id">318</param>
+                            <param name="window">$PARAM[window]</param>
+                        </include>
+                        <onleft>311</onleft>
+                        <onright>312</onright>
+                    </include>
+                    """
+    spotlight = spotlight[:start_button] + bookmark + spotlight[start_button:]
+    spotlight = spotlight.replace('<onright>312</onright>', '<onright>318</onright>', 1)
     source = source[:spotlight_start] + spotlight + source[spotlight_end:]
     expression = '<expression name="Hub_Spotlight_Visible_Expression">'
     expression_start = source.index(expression) + len(expression)

@@ -569,8 +569,13 @@
                     </include>
                     <include content="Info_Line_Label">
                         <param name="colordiffuse">$PARAM[colordiffuse]</param>
+                        <param name="label">$INFO[Window(Home).Property(KodiHome.HeroDateUK)]</param>
+                        <param name="visible">[!String.IsEmpty(Window(Home).Property(KodiHome.HeroDateUK)) + String.IsEqual($PARAM[container]$PARAM[listitem].Premiered,Window(Home).Property(KodiHome.HeroDateSource))] + String.IsEmpty($PARAM[container]$PARAM[listitem].Property(KodiHome.PremiereUK)) + !String.IsEmpty($PARAM[container]$PARAM[listitem].Premiered) + [String.IsEqual($PARAM[container]$PARAM[listitem].DBType,movie) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,episode) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,season) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,video) | !String.IsEmpty($PARAM[container]$PARAM[listitem].ChannelNumberLabel) | $PARAM[override]]</param>
+                    </include>
+                    <include content="Info_Line_Label">
+                        <param name="colordiffuse">$PARAM[colordiffuse]</param>
                         <param name="label">$INFO[$PARAM[container]$PARAM[listitem].Premiered]</param>
-                        <param name="visible">String.IsEmpty($PARAM[container]$PARAM[listitem].Property(KodiHome.PremiereUK)) + !String.IsEmpty($PARAM[container]$PARAM[listitem].Premiered) + [String.IsEqual($PARAM[container]$PARAM[listitem].DBType,movie) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,episode) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,season) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,video) | !String.IsEmpty($PARAM[container]$PARAM[listitem].ChannelNumberLabel) | $PARAM[override]]</param>
+                        <param name="visible">![!String.IsEmpty(Window(Home).Property(KodiHome.HeroDateUK)) + String.IsEqual($PARAM[container]$PARAM[listitem].Premiered,Window(Home).Property(KodiHome.HeroDateSource))] + String.IsEmpty($PARAM[container]$PARAM[listitem].Property(KodiHome.PremiereUK)) + !String.IsEmpty($PARAM[container]$PARAM[listitem].Premiered) + [String.IsEqual($PARAM[container]$PARAM[listitem].DBType,movie) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,episode) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,season) | String.IsEqual($PARAM[container]$PARAM[listitem].DBType,video) | !String.IsEmpty($PARAM[container]$PARAM[listitem].ChannelNumberLabel) | $PARAM[override]]</param>
                     </include>
 
                     <!-- Genre -->

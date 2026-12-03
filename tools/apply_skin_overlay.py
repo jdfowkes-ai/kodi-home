@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.91"
+CUSTOM_ADDON_VERSION = "0.5.92"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -538,9 +538,9 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     source = source[:start] + normal + compact + source[end:]
     # Capture actual widget focus independently of the metadata target.
     source = source.replace('<onfocus>SetProperty(Background.ShowOverlay,True,Home)</onfocus>',
-        '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>SetProperty(Background.ShowOverlay,True,Home)</onfocus>')
+        '<onfocus condition="!String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget)) + !String.IsEqual(Window(Home).Property(KodiHome.FocusedWidget),$PARAM[id])">SetProperty(KodiHome.DepartedWidget,$INFO[Window(Home).Property(KodiHome.FocusedWidget)],Home)</onfocus><onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>SetProperty(Background.ShowOverlay,True,Home)</onfocus>')
     source = source.replace('<onfocus>ClearProperty(Background.ShowOverlay,Home)</onfocus>',
-        '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>ClearProperty(Background.ShowOverlay,Home)</onfocus>')
+        '<onfocus condition="!String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget)) + !String.IsEqual(Window(Home).Property(KodiHome.FocusedWidget),$PARAM[id])">SetProperty(KodiHome.DepartedWidget,$INFO[Window(Home).Property(KodiHome.FocusedWidget)],Home)</onfocus><onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>ClearProperty(Background.ShowOverlay,Home)</onfocus>')
     # Apply revisions at runtime, including widgets generated before this update.
     content_end = '$PARAM[content]</content>'
     if source.count(content_end) != 2:
@@ -553,6 +553,33 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     spotlight = source[spotlight_start:spotlight_end]
     spotlight = spotlight.replace('<visible>$EXP[Hub_Spotlight_Visible_Expression]</visible>',
         '<visible>$EXP[Hub_Spotlight_Visible_Expression] + ![' + active + ']</visible>')
+    # Insert a Watchlist toggle between Play and Information.
+    info_button = '<param name="id">312</param>'
+    pos = spotlight.index(info_button)
+    start_button = spotlight.rfind('<include content="Hub_Spotlight_Button_Circle">', 0, pos)
+    if start_button < 0:
+        raise RuntimeError("Spotlight information button not found")
+    bookmark = """
+                    <include content="Hub_Spotlight_Button_Circle">
+                        <param name="id">318</param>
+                        <param name="groupid">328</param>
+                        <param name="label">$INFO[Window(Home).Property(KodiHome.SpotlightWatchlistLabel)]</param>
+                        <param name="image">$INFO[Window(Home).Property(KodiHome.SpotlightWatchlistIcon)]</param>
+                        <param name="size">60</param>
+                        <param name="bordersize">0</param>
+                        <param name="left">20</param>
+                        <param name="max">160</param>
+                        <onclick>RunPlugin(plugin://plugin.video.kodihome/?action=spotlight_watchlist)</onclick>
+                        <include content="Hub_Spotlight_Button">
+                            <param name="id">318</param>
+                            <param name="window">$PARAM[window]</param>
+                        </include>
+                        <onleft>311</onleft>
+                        <onright>312</onright>
+                    </include>
+                    """
+    spotlight = spotlight[:start_button] + bookmark + spotlight[start_button:]
+    spotlight = spotlight.replace('<onright>312</onright>', '<onright>318</onright>', 1)
     source = source[:spotlight_start] + spotlight + source[spotlight_end:]
     expression = '<expression name="Hub_Spotlight_Visible_Expression">'
     expression_start = source.index(expression) + len(expression)
@@ -764,7 +791,7 @@ def apply_overlay(skin_root: Path) -> None:
     focus = '<onfocus>SetProperty(TMDbHelper.WidgetContainer,$PARAM[id])</onfocus>'
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
-    widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    widget_source = widget_source.replace(focus, focus + '<onfocus condition="!String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget)) + !String.IsEqual(Window(Home).Property(KodiHome.FocusedWidget),$PARAM[id])">SetProperty(KodiHome.DepartedWidget,$INFO[Window(Home).Property(KodiHome.FocusedWidget)],Home)</onfocus><onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 

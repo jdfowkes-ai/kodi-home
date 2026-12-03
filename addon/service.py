@@ -133,6 +133,12 @@ def _update_hero_date(home):
     if app:
         raw = xbmc.getInfoLabel("Container(301).ListItem.Premiered")
     fmt = xbmc.getRegion("dateshort")
+    spotlight = xbmc.getInfoLabel("Container(301).ListItem.Premiered")
+    if home.getProperty("KodiHome.SpotlightDateSource") != spotlight or home.getProperty("KodiHome.SpotlightDateFormat") != fmt:
+        home.clearProperty("KodiHome.SpotlightDateSource")
+        home.setProperty("KodiHome.SpotlightDateUK", _uk_display_date(spotlight, fmt))
+        home.setProperty("KodiHome.SpotlightDateFormat", fmt)
+        home.setProperty("KodiHome.SpotlightDateSource", spotlight)
     if home.getProperty("KodiHome.HeroDateSource") == raw and home.getProperty("KodiHome.HeroDateFormat") == fmt:
         return
     home.clearProperty("KodiHome.HeroDateSource")
@@ -162,6 +168,9 @@ def main():
     previous = ""
     away = False
     widget_revisions = {}
+    from resources.lib.kodihome import LocalStore
+    spotlight_store = LocalStore(ADDON)
+    spotlight_signature = None
     pending_resets = {}
     previous_widget = None
     while not monitor.waitForAbort(0.5):
@@ -171,6 +180,27 @@ def main():
             except Exception:
                 home.clearProperty("KodiHome.HeroDateSource")
                 home.clearProperty("KodiHome.HeroDateUK")
+            try:
+                prefix = "Container(301).ListItem."
+                kind = xbmc.getInfoLabel(prefix + "DBType")
+                tmdb = xbmc.getInfoLabel(prefix + "UniqueID(tmdb)") or xbmc.getInfoLabel(prefix + "Property(tmdb_id)")
+                dbid = xbmc.getInfoLabel(prefix + "DBID")
+                signature = (kind, tmdb, dbid, home.getProperty("KodiHome.WatchlistRevision"))
+                if signature != spotlight_signature:
+                    saved = False
+                    if kind in ("movie", "tvshow"):
+                        for row in spotlight_store.list_watchlist("all"):
+                            ids = (row.get("metadata") or {}).get("uniqueid") or {}
+                            if row["media_type"] == kind and ((tmdb.isdigit() and str(ids.get("tmdb", "")) == tmdb) or (dbid.isdigit() and int(dbid) > 0 and int(row.get("kodi_db_id") or 0) == int(dbid))):
+                                saved = True
+                                break
+                    home.setProperty("KodiHome.SpotlightWatchlistLabel", "Remove from Watchlist" if saved else "Add to Watchlist")
+                    home.setProperty("KodiHome.SpotlightWatchlistIcon", "special://skin/extras/icons/bookmark.png" if saved else "special://skin/extras/icons/bookmark-regular.png")
+                    spotlight_signature = signature
+            except Exception:
+                home.clearProperty("KodiHome.SpotlightWatchlistLabel")
+                home.clearProperty("KodiHome.SpotlightWatchlistIcon")
+                spotlight_signature = None
 
         if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
             next_metadata_refresh = time.monotonic() + 3600
@@ -211,6 +241,11 @@ def main():
                 now = time.monotonic()
                 modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
                 if not modal:
+                    departed = home.getProperty("KodiHome.DepartedWidget")
+                    if departed:
+                        home.clearProperty("KodiHome.DepartedWidget")
+                        if departed.isdigit() and 501 <= int(departed) <= 510 and int(departed) != focused:
+                            pending_resets[(window_id, int(departed))] = now
                     current_widget = (window_id, focused) if focused == 301 or 501 <= focused <= 510 else None
                     if previous_widget is not None and previous_widget != current_widget:
                         pending_resets[previous_widget] = now
@@ -227,7 +262,7 @@ def main():
                             pending_resets[(window_id, widget)] = now
                 key = (window_id, focused)
                 if key in pending_resets and not modal:
-                    if now - pending_resets[key] >= 1.5 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
+                    if now - pending_resets[key] >= 0.5 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
                         if xbmcgui.getCurrentWindowId() == window_id and xbmcgui.Window(window_id).getFocusId() == focused:
                             pending_resets.pop(key, None)
                             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % focused)
@@ -283,7 +318,8 @@ def main():
             # once, after a launcher return, so the directory is requested again.
             home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
             xbmc.log("Kodi Home MRU: service revision control=%s group=%s" % (control, group), xbmc.LOGWARNING)
-            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
+            # Use the shared reset queue after the refreshed directory settles.
+            pending_resets[(pending["window"], control)] = time.monotonic()
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")
             xbmc.log("%s: launcher return refresh failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)

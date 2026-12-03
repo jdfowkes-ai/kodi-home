@@ -233,7 +233,7 @@ def main():
                             pending_resets[(window_id, widget)] = now
                 key = (window_id, focused)
                 if key in pending_resets and not modal:
-                    if not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
+                    if now - pending_resets[key] >= 0.5 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
                         if xbmcgui.getCurrentWindowId() == window_id and xbmcgui.Window(window_id).getFocusId() == focused:
                             pending_resets.pop(key, None)
                             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % focused)
@@ -289,7 +289,8 @@ def main():
             # once, after a launcher return, so the directory is requested again.
             home.setProperty("KodiHome.LauncherRevision.%d" % control, str(time.time()))
             xbmc.log("Kodi Home MRU: service revision control=%s group=%s" % (control, group), xbmc.LOGWARNING)
-            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % control)
+            # Use the shared reset queue after the refreshed directory settles.
+            pending_resets[(pending["window"], control)] = time.monotonic()
         except Exception as exc:
             home.clearProperty("KodiHome.LauncherReturn")
             xbmc.log("%s: launcher return refresh failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)

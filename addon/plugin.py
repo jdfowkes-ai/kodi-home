@@ -679,6 +679,21 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     if runtime and not info.get("duration"):
         info["duration"] = runtime
     item.setInfo("video", info)
+    # Keep Kodi's original ISO metadata for sorting and filtering.
+    # Supply a separate, locale-independent English display label.
+    from datetime import date
+    properties = dict(properties or {})
+    if not properties.get("KodiHome.PremiereUK"):
+        raw_date = info.get("premiered") or info.get("firstaired")
+        if raw_date:
+            try:
+                parsed = date.fromisoformat(str(raw_date))
+                months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                properties["KodiHome.PremiereUK"] = "%02d %s %04d" % (
+                    parsed.day, months[parsed.month - 1], parsed.year)
+            except (ValueError, TypeError):
+                pass
     if imdb_rating is not None:
         item.getVideoInfoTag().setRating(float(imdb_rating), 0, "imdb", False)
     item.setArt(_art(art))
@@ -2305,21 +2320,21 @@ def _watchlist_items(bucket):
         source_path = str(metadata.get("source_path") or "")
         if row["media_type"] == "tvshow" and int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="watchlist_show", key=row["item_key"])
-            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context, folder=True)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context, folder=True)
         elif int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="play_library", media_type="movie", db_id=row["kodi_db_id"], start=0)
-            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context)
         elif source_path.startswith("plugin://"):
             _video_item(
                 row["title"],
                 source_path,
                 info,
                 art=metadata.get("art"),
-                properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context,
+                properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context,
                 folder=row["media_type"] == "tvshow",
             )
         else:
-            _video_item(row["title"], "", info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d/%m/%Y") if premiere else ""}, context=context)
+            _video_item(row["title"], "", info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context)
     _finish()
 
 
@@ -2728,7 +2743,13 @@ def main():
         home = xbmcgui.Window(10000)
         control = home.getProperty("KodiHome.FocusedWidget")
         if control.isdigit():
-            home.setProperty("KodiHome.ManualWidgetRefresh." + control, str(time.time_ns()))
+            path = xbmc.getInfoLabel("Container(%s).FolderPath" % control)
+            key = "KodiHome.ManualWidgetRefresh." + control
+            if path.startswith("plugin://plugin.video.kodihome/?"):
+                home.setProperty(key, str(time.time_ns()))
+            else:
+                home.clearProperty(key)
+                xbmc.log("Kodi Home: skipped URL revision for non-Kodi Home widget", xbmc.LOGDEBUG)
     elif action == "refresh_launcher":
         group_id = params.get("group_id", "")
         control = params.get("control", "")

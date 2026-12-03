@@ -111,6 +111,36 @@ def _install_home_context_keymap():
     xbmc.executebuiltin("ReloadKeymaps")
 
 
+def _uk_display_date(raw, regional_format):
+    """Convert a Kodi localized date without guessing day/month order."""
+    from datetime import datetime
+    if not raw:
+        return ""
+    try:
+        parsed = datetime.strptime(raw, regional_format)
+    except (ValueError, TypeError):
+        return ""
+    months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    return "%02d %s %04d" % (parsed.day, months[parsed.month - 1], parsed.year)
+
+
+def _update_hero_date(home):
+    # The source date itself is the guard: identical source dates have
+    # identical formatted values, regardless of which title is selected.
+    raw = xbmc.getInfoLabel("ListItem.Premiered")
+    app = xbmc.getInfoLabel("ListItem.Property(KodiHome.AppTile)") == "true"
+    if app:
+        raw = xbmc.getInfoLabel("Container(301).ListItem.Premiered")
+    fmt = xbmc.getRegion("dateshort")
+    if home.getProperty("KodiHome.HeroDateSource") == raw and home.getProperty("KodiHome.HeroDateFormat") == fmt:
+        return
+    home.clearProperty("KodiHome.HeroDateSource")
+    home.setProperty("KodiHome.HeroDateUK", _uk_display_date(raw, fmt))
+    home.setProperty("KodiHome.HeroDateFormat", fmt)
+    home.setProperty("KodiHome.HeroDateSource", raw)
+
+
 def main():
     try:
         _install_video_back_keymap()
@@ -133,7 +163,15 @@ def main():
     away = False
     widget_revisions = {}
     pending_resets = {}
+    previous_widget = None
     while not monitor.waitForAbort(0.5):
+        if xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119:
+            try:
+                _update_hero_date(home)
+            except Exception:
+                home.clearProperty("KodiHome.HeroDateSource")
+                home.clearProperty("KodiHome.HeroDateUK")
+
         if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
             next_metadata_refresh = time.monotonic() + 3600
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")
@@ -165,38 +203,40 @@ def main():
                         home.setProperty(key, revision)
                 elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
-        # Reset only the currently focused row after a revision settles.
-        if xbmcgui.getCurrentWindowId() == 10000:
+        # Position resets are scoped to the actual hub window and control.
+        window_id = xbmcgui.getCurrentWindowId()
+        if window_id == 10000 or 11101 <= window_id <= 11119:
             try:
-                focused = home.getFocusId()
+                focused = xbmcgui.Window(window_id).getFocusId()
                 now = time.monotonic()
-                for widget in range(501, 511):
-                    revision_pair = tuple(home.getProperty(key % widget) for key in (
-                        "KodiHome.WatchlistWidgetRevision.%d",
-                        "KodiHome.ManualWidgetRefresh.%d",
-                    ))
-                    old_pair = widget_revisions.get(widget)
-                    widget_revisions[widget] = revision_pair
-                    if old_pair is not None and any(new and new != old for new, old in zip(revision_pair, old_pair)):
-                        pending_resets[widget] = now
-                    if widget not in pending_resets:
-                        continue
-                    elapsed = now - pending_resets[widget]
-                    if elapsed > 15:
-                        pending_resets.pop(widget, None)
-                        continue
-                    if elapsed < 1.5 or xbmc.getCondVisibility(
-                            "Container(%d).IsUpdating | Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)" % widget):
-                        continue
-                    if focused != widget:
-                        pending_resets.pop(widget, None)
-                        continue
-                    pending_resets.pop(widget, None)
-                    xbmc.executebuiltin("SetFocus(%d,0,absolute)" % widget)
+                modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
+                if not modal:
+                    current_widget = (window_id, focused) if focused == 301 or 501 <= focused <= 510 else None
+                    if previous_widget is not None and previous_widget != current_widget:
+                        pending_resets[previous_widget] = now
+                    previous_widget = current_widget
+                if window_id == 10000:
+                    for widget in range(501, 511):
+                        revision_pair = tuple(home.getProperty(key % widget) for key in (
+                            "KodiHome.WatchlistWidgetRevision.%d",
+                            "KodiHome.ManualWidgetRefresh.%d",
+                        ))
+                        old_pair = widget_revisions.get(widget)
+                        widget_revisions[widget] = revision_pair
+                        if old_pair is not None and any(new and new != old for new, old in zip(revision_pair, old_pair)):
+                            pending_resets[(window_id, widget)] = now
+                key = (window_id, focused)
+                if key in pending_resets and not modal:
+                    if now - pending_resets[key] >= 1.5 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
+                        if xbmcgui.getCurrentWindowId() == window_id and xbmcgui.Window(window_id).getFocusId() == focused:
+                            pending_resets.pop(key, None)
+                            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % focused)
             except Exception as exc:
                 xbmc.log("%s: widget reset failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
         else:
-            pending_resets.clear()
+            if previous_widget is not None:
+                pending_resets[previous_widget] = time.monotonic()
+            previous_widget = None
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:
             previous = raw

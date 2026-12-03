@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.90"
+CUSTOM_ADDON_VERSION = "0.5.91"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -530,7 +530,7 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<autoscroll delay="3000" time="3000" repeat="5000">true</autoscroll>'
         '<label>$INFO[Container(301).ListItem.Plot]</label></control>'
         '<control type="group"><top>330</top><width>1050</width><height>60</height>'
-        '<include content="Info_Meta"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="service">ListItem</param></include>'
+        '<include content="Info_Meta"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="service">ListItem</param><param name="metadata_match">[[!String.IsEmpty(Container(301).ListItem.UniqueId(tmdb)) + String.IsEqual(Container(301).ListItem.UniqueId(tmdb),Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_id))] | [String.IsEmpty(Container(301).ListItem.UniqueId(tmdb)) + !String.IsEmpty(Container(301).ListItem.Property(tmdb_id)) + String.IsEqual(Container(301).ListItem.Property(tmdb_id),Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_id))]] + [[String.IsEqual(Container(301).ListItem.DBType,movie) + String.IsEqual(Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_type),movie)] | [String.IsEqual(Container(301).ListItem.DBType,tvshow) + String.IsEqual(Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_type),tv)]]</param></include>'
         '</control>'
         '</control>'
 
@@ -742,6 +742,15 @@ def apply_overlay(skin_root: Path) -> None:
     if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
                for entry in default_choices):
         default_choices.insert(0, dict(favourite_entry))
+    # Edit JSON can start in a category-specific grouping rather than the root.
+    for grouping, choices in config.items():
+        if not grouping.startswith(("grouping://shortcuts/default/", "grouping://shortcuts/widgets/")):
+            continue
+        if not isinstance(choices, list):
+            continue
+        if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
+                   for entry in choices):
+            choices.insert(0, dict(favourite_entry))
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

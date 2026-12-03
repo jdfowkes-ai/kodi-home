@@ -217,6 +217,11 @@ def main():
                 now = time.monotonic()
                 modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
                 if not modal:
+                    departed = home.getProperty("KodiHome.DepartedWidget")
+                    if departed:
+                        home.clearProperty("KodiHome.DepartedWidget")
+                        if departed.isdigit() and 501 <= int(departed) <= 510 and int(departed) != focused:
+                            pending_resets[(window_id, int(departed))] = now
                     current_widget = (window_id, focused) if focused == 301 or 501 <= focused <= 510 else None
                     if previous_widget is not None and previous_widget != current_widget:
                         pending_resets[previous_widget] = now

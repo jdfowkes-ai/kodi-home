@@ -2587,7 +2587,14 @@ def _spotlight_watchlist():
         _notify("Removed from Watchlist")
     else:
         from resources.lib.kodihome.store import _release_date_value
-        premiere = _release_date_value(label("Premiered"))
+        from datetime import datetime
+        raw_premiere = label("Premiered")
+        premiere = _release_date_value(raw_premiere)
+        try:
+            # Kodi's displayed label follows the configured regional format.
+            premiere = datetime.strptime(raw_premiere, xbmc.getRegion("dateshort")).date()
+        except (ValueError, TypeError):
+            pass
         year = label("Year")
         STORE.add_watchlist_item({
             "item_key": "%s:tmdb:%s" % (media_type, tmdb) if tmdb.isdigit() else "%s:%s" % (media_type, db_id),

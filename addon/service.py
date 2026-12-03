@@ -191,6 +191,7 @@ def main():
                                 saved = True
                                 break
                     home.setProperty("KodiHome.SpotlightWatchlistLabel", "Remove from Watchlist" if saved else "Add to Watchlist")
+                    home.setProperty("KodiHome.SpotlightWatchlistIcon", "special://skin/extras/icons/bookmark.png" if saved else "special://skin/extras/icons/bookmark-regular.png")
                     spotlight_signature = signature
             except Exception:
                 home.clearProperty("KodiHome.HeroDateSource")

@@ -168,12 +168,30 @@ def main():
     previous = ""
     away = False
     widget_revisions = {}
+    from resources.lib.kodihome import LocalStore
+    spotlight_store = LocalStore(ADDON)
+    spotlight_signature = None
     pending_resets = {}
     previous_widget = None
     while not monitor.waitForAbort(0.5):
         if xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119:
             try:
                 _update_hero_date(home)
+                prefix = "Container(301).ListItem."
+                kind = xbmc.getInfoLabel(prefix + "DBType")
+                tmdb = xbmc.getInfoLabel(prefix + "UniqueID(tmdb)") or xbmc.getInfoLabel(prefix + "Property(tmdb_id)")
+                dbid = xbmc.getInfoLabel(prefix + "DBID")
+                signature = (kind, tmdb, dbid, home.getProperty("KodiHome.WatchlistRevision"))
+                if signature != spotlight_signature:
+                    saved = False
+                    if kind in ("movie", "tvshow"):
+                        for row in spotlight_store.list_watchlist("all"):
+                            ids = (row.get("metadata") or {}).get("uniqueid") or {}
+                            if row["media_type"] == kind and ((tmdb.isdigit() and str(ids.get("tmdb", "")) == tmdb) or (dbid.isdigit() and int(dbid) > 0 and int(row.get("kodi_db_id") or 0) == int(dbid))):
+                                saved = True
+                                break
+                    home.setProperty("KodiHome.SpotlightWatchlistLabel", "Remove from Watchlist" if saved else "Add to Watchlist")
+                    spotlight_signature = signature
             except Exception:
                 home.clearProperty("KodiHome.HeroDateSource")
                 home.clearProperty("KodiHome.HeroDateUK")

@@ -122,7 +122,8 @@
         <param name="visible">true</param>
         <param name="listitem">ListItem</param>
         <param name="service">ListItem</param>
-        <param name="metadata_match">true</param>
+        <param name="metadata_match">[!String.IsEqual($PARAM[service],ListItem) | [!String.IsEqual($PARAM[container]$PARAM[listitem].DBType,movie) + !String.IsEqual($PARAM[container]$PARAM[listitem].DBType,tvshow)] | [[!String.IsEmpty($PARAM[container]$PARAM[listitem].UniqueID(tmdb)) + String.IsEqual($PARAM[container]$PARAM[listitem].UniqueID(tmdb),Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_id))] | [String.IsEmpty($PARAM[container]$PARAM[listitem].UniqueID(tmdb)) + !String.IsEmpty($PARAM[container]$PARAM[listitem].Property(tmdb_id)) + String.IsEqual($PARAM[container]$PARAM[listitem].Property(tmdb_id),Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_id))]] + [[String.IsEqual($PARAM[container]$PARAM[listitem].DBType,movie) + String.IsEqual(Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_type),movie)] | [String.IsEqual($PARAM[container]$PARAM[listitem].DBType,tvshow) + String.IsEqual(Window(Home).Property(TMDbHelper.ListItem.monitor.tmdb_type),tv)]]]</param>
+        <param name="colordiffuse">main_fg</param>
         <param name="override_movie">false</param>
         <param name="override_tvshow">false</param>
         <definition>

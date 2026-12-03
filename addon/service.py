@@ -166,38 +166,34 @@ def main():
                         home.setProperty(key, revision)
                 elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
-        # Reset only the currently focused row after a revision settles.
-        if xbmcgui.getCurrentWindowId() == 10000:
+        # Position resets are scoped to the actual hub window and control.
+        window_id = xbmcgui.getCurrentWindowId()
+        if window_id == 10000 or 11101 <= window_id <= 11119:
             try:
-                focused = home.getFocusId()
+                focused = xbmcgui.Window(window_id).getFocusId()
                 now = time.monotonic()
                 modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
                 if not modal:
-                    current_widget = focused if 501 <= focused <= 510 else None
+                    current_widget = (window_id, focused) if focused == 301 or 501 <= focused <= 510 else None
                     if previous_widget is not None and previous_widget != current_widget:
                         pending_resets[previous_widget] = now
                     previous_widget = current_widget
-                for widget in range(501, 511):
-                    revision_pair = tuple(home.getProperty(key % widget) for key in (
-                        "KodiHome.WatchlistWidgetRevision.%d",
-                        "KodiHome.ManualWidgetRefresh.%d",
-                    ))
-                    old_pair = widget_revisions.get(widget)
-                    widget_revisions[widget] = revision_pair
-                    if old_pair is not None and any(new and new != old for new, old in zip(revision_pair, old_pair)):
-                        pending_resets[widget] = now
-                    if widget not in pending_resets:
-                        continue
-                    elapsed = now - pending_resets[widget]
-                    # Keep a deferred reset until the row is focused again.
-                    # Never move focus to a different widget.
-                    if focused != widget:
-                        continue
-                    if elapsed < 1.5 or xbmc.getCondVisibility(
-                            "Container(%d).IsUpdating | Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)" % widget):
-                        continue
-                    pending_resets.pop(widget, None)
-                    xbmc.executebuiltin("SetFocus(%d,0,absolute)" % widget)
+                if window_id == 10000:
+                    for widget in range(501, 511):
+                        revision_pair = tuple(home.getProperty(key % widget) for key in (
+                            "KodiHome.WatchlistWidgetRevision.%d",
+                            "KodiHome.ManualWidgetRefresh.%d",
+                        ))
+                        old_pair = widget_revisions.get(widget)
+                        widget_revisions[widget] = revision_pair
+                        if old_pair is not None and any(new and new != old for new, old in zip(revision_pair, old_pair)):
+                            pending_resets[(window_id, widget)] = now
+                key = (window_id, focused)
+                if key in pending_resets and not modal:
+                    if now - pending_resets[key] >= 1.5 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
+                        if xbmcgui.getCurrentWindowId() == window_id and xbmcgui.Window(window_id).getFocusId() == focused:
+                            pending_resets.pop(key, None)
+                            xbmc.executebuiltin("SetFocus(%d,0,absolute)" % focused)
             except Exception as exc:
                 xbmc.log("%s: widget reset failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
         else:

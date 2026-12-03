@@ -2757,6 +2757,7 @@ def main():
             home = xbmcgui.Window(10000)
             flag = "KodiHome.LauncherDirty." + group_id
             if (home.getProperty(flag) == "true"
+                    and not home.getProperty("KodiHome.LauncherReturn")
                     and xbmc.getCondVisibility("Control.HasFocus(%s)" % control)
                     and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == group_id):
                 home.clearProperty(flag)

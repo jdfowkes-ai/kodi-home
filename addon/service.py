@@ -111,6 +111,36 @@ def _install_home_context_keymap():
     xbmc.executebuiltin("ReloadKeymaps")
 
 
+def _uk_display_date(raw, regional_format):
+    """Convert a Kodi localized date without guessing day/month order."""
+    from datetime import datetime
+    if not raw:
+        return ""
+    try:
+        parsed = datetime.strptime(raw, regional_format)
+    except (ValueError, TypeError):
+        return ""
+    months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    return "%02d %s %04d" % (parsed.day, months[parsed.month - 1], parsed.year)
+
+
+def _update_hero_date(home):
+    # The source date itself is the guard: identical source dates have
+    # identical formatted values, regardless of which title is selected.
+    raw = xbmc.getInfoLabel("ListItem.Premiered")
+    app = xbmc.getInfoLabel("ListItem.Property(KodiHome.AppTile)") == "true"
+    if app:
+        raw = xbmc.getInfoLabel("Container(301).ListItem.Premiered")
+    fmt = xbmc.getRegion("dateshort")
+    if home.getProperty("KodiHome.HeroDateSource") == raw and home.getProperty("KodiHome.HeroDateFormat") == fmt:
+        return
+    home.clearProperty("KodiHome.HeroDateSource")
+    home.setProperty("KodiHome.HeroDateUK", _uk_display_date(raw, fmt))
+    home.setProperty("KodiHome.HeroDateFormat", fmt)
+    home.setProperty("KodiHome.HeroDateSource", raw)
+
+
 def main():
     try:
         _install_video_back_keymap()
@@ -135,6 +165,13 @@ def main():
     pending_resets = {}
     previous_widget = None
     while not monitor.waitForAbort(0.5):
+        if xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119:
+            try:
+                _update_hero_date(home)
+            except Exception:
+                home.clearProperty("KodiHome.HeroDateSource")
+                home.clearProperty("KodiHome.HeroDateUK")
+
         if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
             next_metadata_refresh = time.monotonic() + 3600
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")

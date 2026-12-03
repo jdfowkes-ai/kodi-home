@@ -563,7 +563,7 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
                     <include content="Hub_Spotlight_Button_Circle">
                         <param name="id">318</param>
                         <param name="groupid">328</param>
-                        <param name="label">Watchlist</param>
+                        <param name="label">$INFO[Window(Home).Property(KodiHome.SpotlightWatchlistLabel)]</param>
                         <param name="image">special://skin/extras/icons/bookmark.png</param>
                         <param name="size">60</param>
                         <param name="bordersize">0</param>

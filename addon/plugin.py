@@ -679,6 +679,21 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     if runtime and not info.get("duration"):
         info["duration"] = runtime
     item.setInfo("video", info)
+    # Keep Kodi's original ISO metadata for sorting and filtering.
+    # Supply a separate, locale-independent English display label.
+    from datetime import date
+    properties = dict(properties or {})
+    if not properties.get("KodiHome.PremiereUK"):
+        raw_date = info.get("premiered") or info.get("firstaired")
+        if raw_date:
+            try:
+                parsed = date.fromisoformat(str(raw_date))
+                months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                properties["KodiHome.PremiereUK"] = "%02d %s %04d" % (
+                    parsed.day, months[parsed.month - 1], parsed.year)
+            except (ValueError, TypeError):
+                pass
     if imdb_rating is not None:
         item.getVideoInfoTag().setRating(float(imdb_rating), 0, "imdb", False)
     item.setArt(_art(art))

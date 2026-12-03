@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.92"
+CUSTOM_ADDON_VERSION = "0.5.93"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -538,9 +538,9 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     source = source[:start] + normal + compact + source[end:]
     # Capture actual widget focus independently of the metadata target.
     source = source.replace('<onfocus>SetProperty(Background.ShowOverlay,True,Home)</onfocus>',
-        '<onfocus condition="!String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget)) + !String.IsEqual(Window(Home).Property(KodiHome.FocusedWidget),$PARAM[id])">SetProperty(KodiHome.DepartedWidget,$INFO[Window(Home).Property(KodiHome.FocusedWidget)],Home)</onfocus><onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>SetProperty(Background.ShowOverlay,True,Home)</onfocus>')
+        '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>SetProperty(Background.ShowOverlay,True,Home)</onfocus>')
     source = source.replace('<onfocus>ClearProperty(Background.ShowOverlay,Home)</onfocus>',
-        '<onfocus condition="!String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget)) + !String.IsEqual(Window(Home).Property(KodiHome.FocusedWidget),$PARAM[id])">SetProperty(KodiHome.DepartedWidget,$INFO[Window(Home).Property(KodiHome.FocusedWidget)],Home)</onfocus><onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>ClearProperty(Background.ShowOverlay,Home)</onfocus>')
+        '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus><onfocus>ClearProperty(Background.ShowOverlay,Home)</onfocus>')
     # Apply revisions at runtime, including widgets generated before this update.
     content_end = '$PARAM[content]</content>'
     if source.count(content_end) != 2:
@@ -791,7 +791,7 @@ def apply_overlay(skin_root: Path) -> None:
     focus = '<onfocus>SetProperty(TMDbHelper.WidgetContainer,$PARAM[id])</onfocus>'
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
-    widget_source = widget_source.replace(focus, focus + '<onfocus condition="!String.IsEmpty(Window(Home).Property(KodiHome.FocusedWidget)) + !String.IsEqual(Window(Home).Property(KodiHome.FocusedWidget),$PARAM[id])">SetProperty(KodiHome.DepartedWidget,$INFO[Window(Home).Property(KodiHome.FocusedWidget)],Home)</onfocus><onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 

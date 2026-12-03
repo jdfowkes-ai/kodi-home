@@ -241,14 +241,14 @@ def main():
                 now = time.monotonic()
                 modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
                 if not modal:
-                    departed = home.getProperty("KodiHome.DepartedWidget")
-                    if departed:
-                        home.clearProperty("KodiHome.DepartedWidget")
-                        if departed.isdigit() and 501 <= int(departed) <= 510 and int(departed) != focused:
-                            pending_resets[(window_id, int(departed))] = now
+                    home.clearProperty("KodiHome.DepartedWidget")
                     current_widget = (window_id, focused) if focused == 301 or 501 <= focused <= 510 else None
                     if previous_widget is not None and previous_widget != current_widget:
-                        pending_resets[previous_widget] = now
+                        old_window, old_control = previous_widget
+                        if old_window == window_id:
+                            position = xbmc.getInfoLabel("Container(%d).CurrentItem" % old_control)
+                            if position.isdigit() and int(position) > 1:
+                                xbmc.executebuiltin("Control.Move(%d,%d)" % (old_control, 1 - int(position)))
                     previous_widget = current_widget
                 if window_id == 10000:
                     for widget in range(501, 511):
@@ -269,8 +269,6 @@ def main():
             except Exception as exc:
                 xbmc.log("%s: widget reset failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
         else:
-            if previous_widget is not None:
-                pending_resets[previous_widget] = time.monotonic()
             previous_widget = None
         raw = home.getProperty("KodiHome.LauncherReturn")
         if raw != previous:

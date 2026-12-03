@@ -133,6 +133,12 @@ def _update_hero_date(home):
     if app:
         raw = xbmc.getInfoLabel("Container(301).ListItem.Premiered")
     fmt = xbmc.getRegion("dateshort")
+    spotlight = xbmc.getInfoLabel("Container(301).ListItem.Premiered")
+    if home.getProperty("KodiHome.SpotlightDateSource") != spotlight or home.getProperty("KodiHome.SpotlightDateFormat") != fmt:
+        home.clearProperty("KodiHome.SpotlightDateSource")
+        home.setProperty("KodiHome.SpotlightDateUK", _uk_display_date(spotlight, fmt))
+        home.setProperty("KodiHome.SpotlightDateFormat", fmt)
+        home.setProperty("KodiHome.SpotlightDateSource", spotlight)
     if home.getProperty("KodiHome.HeroDateSource") == raw and home.getProperty("KodiHome.HeroDateFormat") == fmt:
         return
     home.clearProperty("KodiHome.HeroDateSource")

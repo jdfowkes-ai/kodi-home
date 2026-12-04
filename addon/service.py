@@ -215,6 +215,9 @@ def main():
             if xbmcgui.getCurrentWindowId() == 10000 and time.monotonic() >= next_diagnostic:
                 next_diagnostic = time.monotonic() + 1
                 focus = home.getFocusId()
+                visible = [n for n in range(501, 511) if xbmc.getCondVisibility("Control.IsVisible(%d)" % n)]
+                apps = [n for n in visible if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.AppTile)" % n) == "true"]
+                home.setProperty("KodiHome.DiagnosticNav", "Rows:%s Apps:%s Spot:%s" % (",".join(map(str, visible)) or "-", ",".join(map(str, apps)) or "-", "Y" if xbmc.getCondVisibility("Control.IsVisible(301)") else "N"))
                 if not diagnostic_focus or diagnostic_focus[-1] != focus:
                     diagnostic_focus = (diagnostic_focus + [focus])[-8:]
                 home.setProperty("KodiHome.DiagnosticFocus", " > ".join(map(str, diagnostic_focus)))

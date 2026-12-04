@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.94"
+CUSTOM_ADDON_VERSION = "0.5.95"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -749,40 +749,19 @@ def apply_overlay(skin_root: Path) -> None:
     # Expose Kodi's existing favourites listing in the root shortcut picker.
     shortcut_config = skin_root / "shortcuts/skinvariables-shortcut-config.json"
     config = json.loads(shortcut_config.read_text(encoding="utf-8"))
-    root_choices = config["grouping://shortcuts/"]
-    favourite_path = "plugin://plugin.video.kodihome/?action=kodi_favourites"
-    if not any(isinstance(entry, dict) and entry.get("path") == favourite_path for entry in root_choices):
-        index = next(i for i, entry in enumerate(root_choices)
-                     if isinstance(entry, dict) and entry.get("name") == "Videos")
-        root_choices.insert(index, {
-            "name": "Kodi Favourites",
-            "path": favourite_path,
-            "icon": "special://skin/extras/icons/heart.png",
-            "link": "false",
-            "node": "videos",
-        })
-    # Keep the native Videos hierarchy intact and expose saved Kodi folders
-    # in both the root and Default shortcut pickers.
     favourite_browser = "plugin://plugin.video.kodihome/?action=kodi_favourites_browse"
     favourite_entry = {"name": "Kodi Favourites", "path": favourite_browser,
                        "icon": "DefaultFolder.png",
                        "link": "false", "node": "videos"}
-    for entry in root_choices:
-        if isinstance(entry, dict) and entry.get("path") == favourite_path:
-            entry.update(favourite_entry)
-    default_choices = config["grouping://shortcuts/default/"]
-    if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
-               for entry in default_choices):
-        default_choices.insert(0, dict(favourite_entry))
-    # Edit JSON can start in a category-specific grouping rather than the root.
+    # Every shortcut grouping may be used as a browser entry point.
+    # Preserve upstream choices and remove only our own previous entries.
     for grouping, choices in config.items():
-        if not grouping.startswith(("grouping://shortcuts/default/", "grouping://shortcuts/widgets/")):
+        if not grouping.startswith("grouping://shortcuts/") or not isinstance(choices, list):
             continue
-        if not isinstance(choices, list):
-            continue
-        if not any(isinstance(entry, dict) and entry.get("path") == favourite_browser
-                   for entry in choices):
-            choices.insert(0, dict(favourite_entry))
+        choices[:] = [entry for entry in choices if not (
+            isinstance(entry, dict) and entry.get("path") in (
+                favourite_browser, "plugin://plugin.video.kodihome/?action=kodi_favourites"))]
+        choices.insert(0, dict(favourite_entry))
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

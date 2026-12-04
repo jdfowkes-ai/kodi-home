@@ -2117,13 +2117,19 @@ def _diagnostics():
         prop("Nav"),
         "Helper: " + prop("Helper") + " | Error: " + prop("Error"),
         "Loose UK badges: %d/6" % badge_count,
-        "Alt ratings: " + prop("Alternatives"),
+
         "Widgets: I=IMDb | RT=Tomatoes | UK=cert",
     ]
+    try:
+        alternatives = json.loads(prop("Alternatives"))
+    except ValueError:
+        alternatives = {}
     entries = [rows[key] for key in sorted(rows, key=int)]
     lines.extend("  |  ".join(entries[i:i+2]) for i in range(0, len(entries), 2))
     if not entries:
         lines.append("No Home widget samples yet")
+    lines.append("Alt ratings / media type / helper container:")
+    lines.extend(alternatives[key] for key in sorted(alternatives, key=int))
     xbmcgui.Dialog().textviewer("Kodi Home - Diagnostics", "\\n".join(lines).replace("\\n", "\n"))
     _finish()
 

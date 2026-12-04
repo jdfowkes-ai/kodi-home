@@ -797,6 +797,16 @@ def apply_overlay(skin_root: Path) -> None:
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
     widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    # Override Down only on the final visible Home row, and only when Apps exists.
+    wrap_actions = []
+    for last in range(501, 511):
+        bottom = "Window.IsActive(home) + Control.HasFocus(%d)" % last
+        bottom += "".join(" + !Control.IsVisible(%d)" % n for n in range(last + 1, 511))
+        for app in range(501, last):
+            condition = bottom + " + Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % (app, app)
+            condition += "".join(" + ![Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, app))
+            wrap_actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % app)
+    widget_source = widget_source.replace(focus, focus + "".join(wrap_actions), 1)
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 

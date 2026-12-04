@@ -588,16 +588,21 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     start = source.index('<include name="Hub_Combined_Info">')
     pos = source.index('<control type="group">', start) + len('<control type="group">')
     source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]
-    # Only wrap the spotlight's Up action on Home when an Apps row exists.
+    # Spotlight Up wraps to the last visible Home widget.
     import re
-    rows = ["[Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, 511)]
-    scope = "Window.IsActive(home) + [" + " | ".join(rows) + "]"
+    rows = range(501, 511)
+    scope = "Window.IsActive(home) + [" + " | ".join("Control.IsVisible(%d)" % n for n in rows) + "]"
     pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
     def spotlight_up(match):
         original = match.group(1) + match.group(2) + " + ![" + scope + "]" + match.group(3) + match.group(4) + match.group(5)
         if match.group(4) != "300":
             return original
-        return original + "\n" + "\n".join('<onup condition="Window.IsActive(home) + ' + row + '">SetFocus(' + str(n) + ')</onup>' for n, row in zip(range(501, 511), rows))
+        actions = []
+        for n in rows:
+            condition = "Window.IsActive(home) + Control.IsVisible(%d)" % n
+            condition += "".join(" + !Control.IsVisible(%d)" % later for later in range(n + 1, 511))
+            actions.append('<onup condition="' + condition + '">SetFocus(' + str(n) + ')</onup>')
+        return original + "\n" + "\n".join(actions)
     source = re.sub(pattern, spotlight_up, source)
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")

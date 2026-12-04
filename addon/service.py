@@ -204,7 +204,14 @@ def main():
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
+    next_version_check = time.monotonic() + 30
     while not monitor.waitForAbort(0.5):
+        if time.monotonic() >= next_version_check:
+            next_version_check = time.monotonic() + 30
+            try:
+                _notify_installed_versions()
+            except Exception as exc:
+                xbmc.log("%s: version notification failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
         if xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119:
             try:
                 _update_hero_date(home)

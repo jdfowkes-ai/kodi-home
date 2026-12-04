@@ -50,8 +50,8 @@ def validate_overlay() -> tuple[dict[Path, bytes], dict[str, bytes]]:
     def badge(kind):
         digits = {"1": ["010","110","010","010","111"], "8": ["111","101","111","101","111"], "P": ["110","101","110","100","100"], "G": ["111","100","101","101","111"]}
         label = "18" if kind == "18" else "PG"
-        scale = 7 if kind == "18" else 6
-        top = 30 if kind == "18" else 44
+        scale = 7 if kind == "18" else 5
+        top = 30 if kind == "18" else 57
         left = (96 - 7 * scale) // 2
         rows = bytearray()
         for y in range(96):

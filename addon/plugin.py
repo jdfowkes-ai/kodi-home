@@ -2071,7 +2071,55 @@ def _edit_app_background_folder(params):
 
 
 
+def _diagnostics():
+    home = xbmcgui.Window(10000)
+    def prop(key):
+        return home.getProperty("KodiHome.Diagnostic" + key) or "-"
+    def version(addon_id):
+        try:
+            return xbmcaddon.Addon(addon_id).getAddonInfo("version")
+        except Exception:
+            return "unavailable"
+    try:
+        heartbeat = int(prop("Heartbeat"))
+        service = "running" if 0 <= time.time() - heartbeat < 10 else "stale"
+    except ValueError:
+        service = "not observed"
+    try:
+        path = xbmcvfs.translatePath("special://skin/shortcuts/skinvariables-shortcut-config.json")
+        with open(path, encoding="utf-8") as handle:
+            config = json.load(handle)
+        favourites = sum(1 for choices in config.values() if isinstance(choices, list) for item in choices if isinstance(item, dict) and "action=kodi_favourites" in item.get("path", ""))
+        config_status = str(favourites) + " entries"
+    except Exception as exc:
+        config_status = type(exc).__name__
+    try:
+        response = json.loads(xbmc.executeJSONRPC(json.dumps({"jsonrpc":"2.0","id":1,"method":"Favourites.GetFavourites","params":{"properties":["path","window","windowparameter"]}})))
+        rpc_status = str(len(response["result"].get("favourites", []))) + " items"
+    except Exception as exc:
+        rpc_status = type(exc).__name__
+    try:
+        rows = json.loads(prop("Rows"))
+    except ValueError:
+        rows = {}
+    lines = [
+        "Home %s | Skin %s | SV %s" % (version("plugin.video.kodihome"), version(xbmc.getSkinDir()), version("script.skinvariables")),
+        "Service: %s | Notice: %s" % (service, prop("Notification")),
+        "Favourites: config %s | RPC %s" % (config_status, rpc_status),
+        "Focus: " + prop("Focus"),
+        "Helper: " + prop("Helper") + " | Error: " + prop("Error"),
+        "Widget metadata (I=IMDb, RT=Tomatoes, UK=certificate):",
+    ]
+    entries = [rows[key] for key in sorted(rows, key=int)]
+    lines.extend("  |  ".join(entries[i:i+2]) for i in range(0, len(entries), 2))
+    if not entries:
+        lines.append("No Home widget samples yet")
+    xbmcgui.Dialog().textviewer("Kodi Home - Diagnostics", "\\n".join(lines).replace("\\n", "\n"))
+    _finish()
+
+
 def _root():
+    _folder("Diagnostics", _url(action="diagnostics"))
     _folder("Browse Series", _url(action="browse_series"))
     _folder("Apps", _url(action="apps"))
     _folder("Kodi Favourites", _url(action="kodi_favourites"))
@@ -2665,6 +2713,8 @@ def main():
 
     if action == "root":
         _root()
+    elif action == "diagnostics":
+        _diagnostics()
     elif action == "browse_series":
         _browse_series()
     elif action == "apps":

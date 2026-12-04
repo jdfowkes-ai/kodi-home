@@ -169,6 +169,7 @@ def _notify_installed_versions():
     for key, value in changed:
         name = "Kodi Home" if key == ADDON.getAddonInfo("id") else "Arctic Fuse"
         xbmcgui.Dialog().notification(name, "Installed version " + value, xbmcgui.NOTIFICATION_INFO, 5000)
+        xbmcgui.Window(10000).setProperty("KodiHome.DiagnosticNotification", name + " " + value)
     with open(path + ".tmp", "w", encoding="utf-8") as handle:
         json.dump(dict(previous, **versions), handle)
     os.replace(path + ".tmp", path)
@@ -205,7 +206,32 @@ def main():
     pending_resets = {}
     previous_widget = None
     next_version_check = time.monotonic() + 30
+    diagnostic_focus = []
+    diagnostic_rows = {}
+    next_diagnostic = 0
     while not monitor.waitForAbort(0.5):
+        try:
+            home.setProperty("KodiHome.DiagnosticHeartbeat", str(int(time.time())))
+            if xbmcgui.getCurrentWindowId() == 10000 and time.monotonic() >= next_diagnostic:
+                next_diagnostic = time.monotonic() + 1
+                focus = home.getFocusId()
+                if not diagnostic_focus or diagnostic_focus[-1] != focus:
+                    diagnostic_focus = (diagnostic_focus + [focus])[-8:]
+                home.setProperty("KodiHome.DiagnosticFocus", " > ".join(map(str, diagnostic_focus)))
+                if focus == 301 or 501 <= focus <= 510:
+                    prefix = "Container(%d).ListItem." % focus
+                    if xbmc.getInfoLabel(prefix + "Property(KodiHome.AppTile)") == "true":
+                        prefix = "Container(301).ListItem."
+                    def safe_rating(field):
+                        value = xbmc.getInfoLabel(prefix + field)
+                        return value if value and len(value) <= 12 and all(c in "0123456789.%, " for c in value) else "-"
+                    cert = xbmc.getInfoLabel(prefix + "MPAA")
+                    cert = cert[:24] if cert and all(c.isalnum() or c in " -:" for c in cert) else "-"
+                    diagnostic_rows[str(focus)] = "%s I:%s RT:%s UK:%s" % (focus, safe_rating("Rating(imdb)"), safe_rating("Property(RottenTomatoes_Rating)"), cert)
+                    home.setProperty("KodiHome.DiagnosticRows", json.dumps(diagnostic_rows))
+                    home.setProperty("KodiHome.DiagnosticHelper", "I:%s RT:%s" % tuple("present" if home.getProperty("TMDbHelper.ListItem." + k) else "-" for k in ("IMDb_Rating", "RottenTomatoes_Rating")))
+        except Exception as exc:
+            home.setProperty("KodiHome.DiagnosticError", type(exc).__name__)
         if time.monotonic() >= next_version_check:
             next_version_check = time.monotonic() + 30
             try:

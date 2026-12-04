@@ -242,7 +242,14 @@ def main():
                 modal = xbmc.getCondVisibility("Window.IsActive(contextmenu) | Window.IsActive(selectdialog) | Window.IsActive(busydialog)")
                 if not modal:
                     home.clearProperty("KodiHome.DepartedWidget")
-                    current_widget = (window_id, focused) if focused == 301 or 501 <= focused <= 510 else None
+                    # Shared skin widget includes register their actual control ID.
+                    # Keep legacy slots and Spotlight as a compatibility fallback.
+                    registered = home.getProperty("KodiHome.FocusedWidget")
+                    is_widget = focused == 301 or 501 <= focused <= 510 or (
+                        focused > 0 and registered == str(focused)
+                        and xbmc.getInfoLabel("Container(%d).CurrentItem" % focused).isdigit()
+                    )
+                    current_widget = (window_id, focused) if is_widget else None
                     if previous_widget is not None and previous_widget != current_widget:
                         old_window, old_control = previous_widget
                         if old_window == window_id:

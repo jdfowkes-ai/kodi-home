@@ -147,7 +147,38 @@ def _update_hero_date(home):
     home.setProperty("KodiHome.HeroDateSource", raw)
 
 
+def _notify_installed_versions():
+    profile = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+    path = os.path.join(profile, "installed-versions.json")
+    versions = {ADDON.getAddonInfo("id"): ADDON.getAddonInfo("version")}
+    try:
+        skin = xbmcaddon.Addon(xbmc.getSkinDir())
+        if "arctic" in skin.getAddonInfo("id").lower():
+            versions[skin.getAddonInfo("id")] = skin.getAddonInfo("version")
+    except Exception:
+        pass
+    try:
+        with open(path, encoding="utf-8") as handle:
+            previous = json.load(handle)
+    except (OSError, ValueError):
+        previous = {}
+    changed = [(key, value) for key, value in versions.items() if previous.get(key) != value]
+    if not changed:
+        return
+    os.makedirs(profile, exist_ok=True)
+    for key, value in changed:
+        name = "Kodi Home" if key == ADDON.getAddonInfo("id") else "Arctic Fuse"
+        xbmcgui.Dialog().notification(name, "Installed version " + value, xbmcgui.NOTIFICATION_INFO, 5000)
+    with open(path + ".tmp", "w", encoding="utf-8") as handle:
+        json.dump(dict(previous, **versions), handle)
+    os.replace(path + ".tmp", path)
+
+
 def main():
+    try:
+        _notify_installed_versions()
+    except Exception as exc:
+        xbmc.log('%s: version notification failed: %s' % (LOG_PREFIX, exc), xbmc.LOGWARNING)
     try:
         _install_video_back_keymap()
         _install_home_context_keymap()

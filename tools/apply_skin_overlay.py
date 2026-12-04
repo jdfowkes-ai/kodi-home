@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.93"
+CUSTOM_ADDON_VERSION = "0.5.94"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -50,8 +50,8 @@ def validate_overlay() -> tuple[dict[Path, bytes], dict[str, bytes]]:
     def badge(kind):
         digits = {"1": ["010","110","010","010","111"], "8": ["111","101","111","101","111"], "P": ["110","101","110","100","100"], "G": ["111","100","101","101","111"]}
         label = "18" if kind == "18" else "PG"
-        scale = 7 if kind == "18" else 6
-        top = 30 if kind == "18" else 44
+        scale = 7 if kind == "18" else 5
+        top = 30 if kind == "18" else 57
         left = (96 - 7 * scale) // 2
         rows = bytearray()
         for y in range(96):
@@ -588,16 +588,21 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     start = source.index('<include name="Hub_Combined_Info">')
     pos = source.index('<control type="group">', start) + len('<control type="group">')
     source = source[:pos] + '\n            <visible>![' + active + ']</visible>' + source[pos:]
-    # Only wrap the spotlight's Up action on Home when an Apps row exists.
+    # Spotlight Up wraps to the last visible Home widget.
     import re
-    rows = ["[Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, 511)]
-    scope = "Window.IsActive(home) + [" + " | ".join(rows) + "]"
+    rows = range(501, 511)
+    scope = "Window.IsActive(home) + [" + " | ".join("Control.IsVisible(%d)" % n for n in rows) + "]"
     pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
     def spotlight_up(match):
         original = match.group(1) + match.group(2) + " + ![" + scope + "]" + match.group(3) + match.group(4) + match.group(5)
         if match.group(4) != "300":
             return original
-        return original + "\n" + "\n".join('<onup condition="Window.IsActive(home) + ' + row + '">SetFocus(' + str(n) + ')</onup>' for n, row in zip(range(501, 511), rows))
+        actions = []
+        for n in rows:
+            condition = "Window.IsActive(home) + Control.IsVisible(%d)" % n
+            condition += "".join(" + !Control.IsVisible(%d)" % later for later in range(n + 1, 511))
+            actions.append('<onup condition="' + condition + '">SetFocus(' + str(n) + ')</onup>')
+        return original + "\n" + "\n".join(actions)
     source = re.sub(pattern, spotlight_up, source)
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
@@ -792,6 +797,16 @@ def apply_overlay(skin_root: Path) -> None:
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
     widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    # Override Down only on the final visible Home row, and only when Apps exists.
+    wrap_actions = []
+    for last in range(501, 511):
+        bottom = "Window.IsActive(home) + Control.HasFocus(%d)" % last
+        bottom += "".join(" + !Control.IsVisible(%d)" % n for n in range(last + 1, 511))
+        for app in range(501, last):
+            condition = bottom + " + Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % (app, app)
+            condition += "".join(" + ![Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, app))
+            wrap_actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % app)
+    widget_source = widget_source.replace(focus, focus + "".join(wrap_actions), 1)
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 

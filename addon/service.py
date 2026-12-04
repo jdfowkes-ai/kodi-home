@@ -147,7 +147,38 @@ def _update_hero_date(home):
     home.setProperty("KodiHome.HeroDateSource", raw)
 
 
+def _notify_installed_versions():
+    profile = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
+    path = os.path.join(profile, "installed-versions.json")
+    versions = {ADDON.getAddonInfo("id"): ADDON.getAddonInfo("version")}
+    try:
+        skin = xbmcaddon.Addon(xbmc.getSkinDir())
+        if "arctic" in skin.getAddonInfo("id").lower():
+            versions[skin.getAddonInfo("id")] = skin.getAddonInfo("version")
+    except Exception:
+        pass
+    try:
+        with open(path, encoding="utf-8") as handle:
+            previous = json.load(handle)
+    except (OSError, ValueError):
+        previous = {}
+    changed = [(key, value) for key, value in versions.items() if previous.get(key) != value]
+    if not changed:
+        return
+    os.makedirs(profile, exist_ok=True)
+    for key, value in changed:
+        name = "Kodi Home" if key == ADDON.getAddonInfo("id") else "Arctic Fuse"
+        xbmcgui.Dialog().notification(name, "Installed version " + value, xbmcgui.NOTIFICATION_INFO, 5000)
+    with open(path + ".tmp", "w", encoding="utf-8") as handle:
+        json.dump(dict(previous, **versions), handle)
+    os.replace(path + ".tmp", path)
+
+
 def main():
+    try:
+        _notify_installed_versions()
+    except Exception as exc:
+        xbmc.log('%s: version notification failed: %s' % (LOG_PREFIX, exc), xbmc.LOGWARNING)
     try:
         _install_video_back_keymap()
         _install_home_context_keymap()
@@ -173,7 +204,14 @@ def main():
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
+    next_version_check = time.monotonic() + 30
     while not monitor.waitForAbort(0.5):
+        if time.monotonic() >= next_version_check:
+            next_version_check = time.monotonic() + 30
+            try:
+                _notify_installed_versions()
+            except Exception as exc:
+                xbmc.log("%s: version notification failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
         if xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119:
             try:
                 _update_hero_date(home)

@@ -228,6 +228,10 @@ def main():
                     cert = xbmc.getInfoLabel(prefix + "MPAA")
                     cert = cert[:24] if cert and all(c.isalnum() or c in " -:" for c in cert) else "-"
                     diagnostic_rows[str(focus)] = "%s I:%s RT:%s UK:%s" % (focus, safe_rating("Rating(imdb)"), safe_rating("Property(RottenTomatoes_Rating)"), cert)
+                    alternatives = [safe_rating(field) for field in ("Rating", "Rating(tmdb)", "Property(IMDb_Rating)", "Property(imdb_rating)", "Property(rating.imdb)", "Property(rating.rottentomatoes)")]
+                    kind = xbmc.getInfoLabel(prefix + "DBType")
+                    kind = kind if kind in ("movie", "tvshow", "episode", "season", "video") else "-"
+                    home.setProperty("KodiHome.DiagnosticAlternatives", "%s %s %s" % (focus, kind, "/".join(alternatives)))
                     home.setProperty("KodiHome.DiagnosticRows", json.dumps(diagnostic_rows))
                     home.setProperty("KodiHome.DiagnosticHelper", "I:%s RT:%s" % tuple("present" if home.getProperty("TMDbHelper.ListItem." + k) else "-" for k in ("IMDb_Rating", "RottenTomatoes_Rating")))
         except Exception as exc:

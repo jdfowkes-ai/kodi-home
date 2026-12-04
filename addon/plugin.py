@@ -2114,6 +2114,7 @@ def _diagnostics():
         "Favourites: config %s | RPC %s" % (config_status, rpc_status),
         "Picker calls: " + prop("FavouriteBrowse"),
         "Focus: " + prop("Focus"),
+        prop("Nav"),
         "Helper: " + prop("Helper") + " | Error: " + prop("Error"),
         "Loose UK badges: %d/6" % badge_count,
         "Alt ratings: " + prop("Alternatives"),

@@ -162,24 +162,24 @@ def _notify_installed_versions():
             previous = json.load(handle)
     except (OSError, ValueError):
         previous = {}
+    home = xbmcgui.Window(10000)
+    if previous.get("_last_notice"):
+        home.setProperty("KodiHome.DiagnosticNotification", previous["_last_notice"])
     changed = [(key, value) for key, value in versions.items() if previous.get(key) != value]
-    if not changed:
+    if not changed or xbmcgui.getCurrentWindowId() != 10000 or xbmcgui.getCurrentWindowDialogId() not in (0, 9999):
         return
     os.makedirs(profile, exist_ok=True)
     for key, value in changed:
         name = "Kodi Home" if key == ADDON.getAddonInfo("id") else "Arctic Fuse"
         xbmcgui.Dialog().notification(name, "Installed version " + value, xbmcgui.NOTIFICATION_INFO, 5000)
-        xbmcgui.Window(10000).setProperty("KodiHome.DiagnosticNotification", name + " " + value)
+        previous["_last_notice"] = name + " " + value
+        home.setProperty("KodiHome.DiagnosticNotification", previous["_last_notice"])
     with open(path + ".tmp", "w", encoding="utf-8") as handle:
         json.dump(dict(previous, **versions), handle)
     os.replace(path + ".tmp", path)
 
 
 def main():
-    try:
-        _notify_installed_versions()
-    except Exception as exc:
-        xbmc.log('%s: version notification failed: %s' % (LOG_PREFIX, exc), xbmc.LOGWARNING)
     try:
         _install_video_back_keymap()
         _install_home_context_keymap()
@@ -205,7 +205,7 @@ def main():
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
-    next_version_check = time.monotonic() + 30
+    next_version_check = time.monotonic() + 10
     diagnostic_focus = []
     diagnostic_rows = {}
     next_diagnostic = 0

@@ -208,6 +208,7 @@ def main():
     next_version_check = time.monotonic() + 10
     diagnostic_focus = []
     diagnostic_rows = {}
+    diagnostic_alternatives = {}
     next_diagnostic = 0
     while not monitor.waitForAbort(0.5):
         try:
@@ -221,8 +222,9 @@ def main():
                 if not diagnostic_focus or diagnostic_focus[-1] != focus:
                     diagnostic_focus = (diagnostic_focus + [focus])[-8:]
                 home.setProperty("KodiHome.DiagnosticFocus", " > ".join(map(str, diagnostic_focus)))
-                if focus == 301 or 501 <= focus <= 510:
-                    prefix = "Container(%d).ListItem." % focus
+                if focus == 301 or 311 <= focus <= 318 or 501 <= focus <= 510:
+                    sample = 301 if 311 <= focus <= 318 else focus
+                    prefix = "Container(%d).ListItem." % sample
                     if xbmc.getInfoLabel(prefix + "Property(KodiHome.AppTile)") == "true":
                         prefix = "Container(301).ListItem."
                     def safe_rating(field):
@@ -230,11 +232,12 @@ def main():
                         return value if value and len(value) <= 12 and all(c in "0123456789.%, " for c in value) else "-"
                     cert = xbmc.getInfoLabel(prefix + "MPAA")
                     cert = cert[:24] if cert and all(c.isalnum() or c in " -:" for c in cert) else "-"
-                    diagnostic_rows[str(focus)] = "%s I:%s RT:%s UK:%s" % (focus, safe_rating("Rating(imdb)"), safe_rating("Property(RottenTomatoes_Rating)"), cert)
+                    diagnostic_rows[str(sample)] = "%s I:%s RT:%s UK:%s" % (sample, safe_rating("Rating(imdb)"), safe_rating("Property(RottenTomatoes_Rating)"), cert)
                     alternatives = [safe_rating(field) for field in ("Rating", "Rating(tmdb)", "Property(IMDb_Rating)", "Property(imdb_rating)", "Property(rating.imdb)", "Property(rating.rottentomatoes)")]
                     kind = xbmc.getInfoLabel(prefix + "DBType")
                     kind = kind if kind in ("movie", "tvshow", "episode", "season", "video") else "-"
-                    home.setProperty("KodiHome.DiagnosticAlternatives", "%s %s %s" % (focus, kind, "/".join(alternatives)))
+                    diagnostic_alternatives[str(sample)] = "%s %s %s H:%s" % (sample, kind, "/".join(alternatives), home.getProperty("TMDbHelper.WidgetContainer") or "-")
+                    home.setProperty("KodiHome.DiagnosticAlternatives", json.dumps(diagnostic_alternatives))
                     home.setProperty("KodiHome.DiagnosticRows", json.dumps(diagnostic_rows))
                     home.setProperty("KodiHome.DiagnosticHelper", "I:%s RT:%s" % tuple("present" if home.getProperty("TMDbHelper.ListItem." + k) else "-" for k in ("IMDb_Rating", "RottenTomatoes_Rating")))
         except Exception as exc:

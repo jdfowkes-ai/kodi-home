@@ -215,6 +215,9 @@ def main():
             if xbmcgui.getCurrentWindowId() == 10000 and time.monotonic() >= next_diagnostic:
                 next_diagnostic = time.monotonic() + 1
                 focus = home.getFocusId()
+                visible = [n for n in range(501, 511) if xbmc.getCondVisibility("Control.IsVisible(%d)" % n)]
+                apps = [n for n in visible if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.AppTile)" % n) == "true"]
+                home.setProperty("KodiHome.DiagnosticNav", "Rows:%s Apps:%s Spot:%s" % (",".join(map(str, visible)) or "-", ",".join(map(str, apps)) or "-", "Y" if xbmc.getCondVisibility("Control.IsVisible(301)") else "N"))
                 if not diagnostic_focus or diagnostic_focus[-1] != focus:
                     diagnostic_focus = (diagnostic_focus + [focus])[-8:]
                 home.setProperty("KodiHome.DiagnosticFocus", " > ".join(map(str, diagnostic_focus)))
@@ -228,6 +231,10 @@ def main():
                     cert = xbmc.getInfoLabel(prefix + "MPAA")
                     cert = cert[:24] if cert and all(c.isalnum() or c in " -:" for c in cert) else "-"
                     diagnostic_rows[str(focus)] = "%s I:%s RT:%s UK:%s" % (focus, safe_rating("Rating(imdb)"), safe_rating("Property(RottenTomatoes_Rating)"), cert)
+                    alternatives = [safe_rating(field) for field in ("Rating", "Rating(tmdb)", "Property(IMDb_Rating)", "Property(imdb_rating)", "Property(rating.imdb)", "Property(rating.rottentomatoes)")]
+                    kind = xbmc.getInfoLabel(prefix + "DBType")
+                    kind = kind if kind in ("movie", "tvshow", "episode", "season", "video") else "-"
+                    home.setProperty("KodiHome.DiagnosticAlternatives", "%s %s %s" % (focus, kind, "/".join(alternatives)))
                     home.setProperty("KodiHome.DiagnosticRows", json.dumps(diagnostic_rows))
                     home.setProperty("KodiHome.DiagnosticHelper", "I:%s RT:%s" % tuple("present" if home.getProperty("TMDbHelper.ListItem." + k) else "-" for k in ("IMDb_Rating", "RottenTomatoes_Rating")))
         except Exception as exc:

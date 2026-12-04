@@ -2107,6 +2107,7 @@ def _diagnostics():
         rows = json.loads(prop("Rows"))
     except ValueError:
         rows = {}
+    badge_count = sum(1 for kind in ("U", "PG", "12", "12A", "15", "18") if xbmcvfs.exists("special://skin/media/flags/color/mpaa/UK %s.png" % kind))
     lines = [
         "Home %s | Skin %s | SV %s" % (version("plugin.video.kodihome"), version(xbmc.getSkinDir()), version("script.skinvariables")),
         "Service: %s | Notice: %s" % (service, prop("Notification")),
@@ -2114,6 +2115,8 @@ def _diagnostics():
         "Picker calls: " + prop("FavouriteBrowse"),
         "Focus: " + prop("Focus"),
         "Helper: " + prop("Helper") + " | Error: " + prop("Error"),
+        "Loose UK badges: %d/6" % badge_count,
+        "Alt ratings: " + prop("Alternatives"),
         "Widgets: I=IMDb | RT=Tomatoes | UK=cert",
     ]
     entries = [rows[key] for key in sorted(rows, key=int)]

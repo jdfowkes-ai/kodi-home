@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.96"
+CUSTOM_ADDON_VERSION = "0.5.97"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -23,7 +23,8 @@ BADGE_BUNDLE = PROJECT_ROOT / "skin/assets/uk-certification-badges.json"
 
 
 def row_available(n):
-    return "[Control.IsEnabled(%d) + Integer.IsGreater(Container(%d).NumItems,0)]" % (n, n)
+    return ("[Control.IsVisible(%d) + Integer.IsGreater(Container(%d).NumItems,0) + "
+            "![Integer.IsEqual(Container(%d).NumItems,1) + String.IsEqual(Container(%d).ListItemAbsolute(0).Label,$LOCALIZE[31046])]]") % (n, n, n, n)
 
 
 def skin_version(addon_xml: Path) -> str:
@@ -592,16 +593,21 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     import re
     rows = range(501, 511)
     scope = "Window.IsActive(home) + [" + " | ".join(row_available(n) for n in rows) + "]"
-    pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
+    pattern = r'(<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">SetProperty\(Bumper.Direction,Up,Home\)</onup>\s*<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">ActivateWindow\(1180\)</onup>\s*<onup condition="!Skin.HasSetting\(HomeSwitcher.Vertical\)">300</onup>)'
     def spotlight_up(match):
-        original = match.group(1) + match.group(2) + " + ![" + scope + "]" + match.group(3) + match.group(4) + match.group(5)
+        original = match.group(0).replace('condition="', 'condition="![' + scope + '] + ')
         actions = []
         for n in rows:
             condition = "Window.IsActive(home) + " + row_available(n)
             condition += "".join(" + !" + row_available(later) for later in range(n + 1, 511))
             actions.append('<onup condition="' + condition + '">SetFocus(' + str(n) + ')</onup>')
-        return original + "\n" + "\n".join(actions)
-    source = re.sub(pattern, spotlight_up, source)
+        return "\n".join(actions) + "\n" + original
+    start = source.index('<include name="Hub_Spotlight">')
+    end = source.index('<variable name="Hub_Action_Down">', start)
+    block, count = re.subn(pattern, spotlight_up, source[start:end])
+    if count != 2:
+        raise RuntimeError("Unexpected Spotlight navigation handlers")
+    source = source[:start] + block + source[end:]
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
     # The shared slide expression also controls widget vertical positioning.
@@ -777,18 +783,33 @@ def apply_overlay(skin_root: Path) -> None:
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
     widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
-    # Override Down only on the final visible Home row, and only when Apps exists.
-    wrap_actions = []
-    for last in range(501, 511):
-        bottom = "Window.IsActive(home) + Control.HasFocus(%d)" % last
-        bottom += "".join(" + !" + row_available(n) for n in range(last + 1, 511))
-        for app in range(501, last):
-            condition = bottom + " + " + row_available(app) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % app
-            condition += "".join(" + ![Control.IsEnabled(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, app))
-            wrap_actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % app)
-    widget_source = widget_source.replace(focus, focus + "".join(wrap_actions))
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
+
+    # Native grouplists handle Down at their boundary.
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    hub_source = hubs.read_text(encoding="utf-8")
+    app_checks = [
+        "[" + row_available(n) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % n
+        for n in range(501, 511)
+    ]
+    scope = "Window.IsActive(home) + [" + " | ".join(app_checks) + "]"
+    actions = []
+    for n, check in enumerate(app_checks, 501):
+        condition = "Window.IsActive(home) + " + check
+        condition += "".join(" + !" + earlier for earlier in app_checks[:n - 501])
+        actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % n)
+    actions.append('<ondown condition="![' + scope + ']">ActivateWindow(1180)</ondown>')
+    for name in ("Hub_Widgets_Grouplist", "Hub_Combined_Widgets_Grouplist"):
+        start = hub_source.index('<include name="' + name + '">')
+        end = hub_source.index('</include>', start)
+        block = hub_source[start:end]
+        native = '<ondown>ActivateWindow(1180)</ondown>'
+        if block.count(native) != 1:
+            raise RuntimeError("Unexpected grouplist Down handler: " + name)
+        hub_source = hub_source[:start] + block.replace(native, "\n            ".join(actions)) + hub_source[end:]
+    ET.fromstring(hub_source)
+    hubs.write_text(hub_source, encoding="utf-8")
 
     # Give only launcher widget paths a dynamic revision suffix.
     row_setup = skin_root / "shortcuts/generator/data/setup/widgets_row.xml"
@@ -814,6 +835,9 @@ def apply_overlay(skin_root: Path) -> None:
     addon_root.set("id", CUSTOM_ADDON_ID)
     addon_root.set("name", CUSTOM_ADDON_NAME)
     addon_root.set("version", CUSTOM_ADDON_VERSION)
+    for dependency in addon_root.findall("./requires/import"):
+        if dependency.get("addon") == "script.skinvariables":
+            dependency.set("version", "2.2.14+matrix.1")
     addon_tree.write(addon_xml, encoding="UTF-8", xml_declaration=True)
 
     print(

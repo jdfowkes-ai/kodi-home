@@ -6,6 +6,7 @@ on:
     paths:
       - "skin/**"
       - "tools/apply_skin_overlay.py"
+      - "tools/build_kodi_repository.py"
       - ".github/workflows/build-arctic-fuse.yml"
 
 permissions:
@@ -25,11 +26,24 @@ jobs:
           ref: 4199a3fb1f0f37e4803d94d5238361596298a715
           path: upstream/skin.arctic.fuse.3
 
+      - name: Check out pinned Skin Variables
+        uses: actions/checkout@v4
+        with:
+          repository: jurialmunkey/script.skinvariables
+          ref: v2.2.14
+          path: upstream/script.skinvariables
+
       - name: Install SVG conversion dependency
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
 
       - name: Apply the Kodi Home overlay
         run: python3 tools/apply_skin_overlay.py upstream/skin.arctic.fuse.3
+
+      - name: Validate full repository packaging
+        run: |
+          python3 -m pip install Pillow CairoSVG
+          python3 scripts/normalize_app_logos.py
+          python3 tools/build_kodi_repository.py validation-site upstream/skin.arctic.fuse.3
 
       - name: Package installable Kodi skin
         run: |

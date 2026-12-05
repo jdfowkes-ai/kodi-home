@@ -23,7 +23,8 @@ BADGE_BUNDLE = PROJECT_ROOT / "skin/assets/uk-certification-badges.json"
 
 
 def row_available(n):
-    return "[Control.IsEnabled(%d) + Integer.IsGreater(Container(%d).NumItems,0)]" % (n, n)
+    return ("[Control.IsVisible(%d) + Integer.IsGreater(Container(%d).NumItems,0) + "
+            "![Integer.IsEqual(Container(%d).NumItems,1) + String.IsEqual(Container(%d).ListItemAbsolute(0).Label,$LOCALIZE[31046])]]") % (n, n, n, n)
 
 
 def skin_version(addon_xml: Path) -> str:
@@ -592,16 +593,21 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     import re
     rows = range(501, 511)
     scope = "Window.IsActive(home) + [" + " | ".join(row_available(n) for n in rows) + "]"
-    pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
+    pattern = r'(<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">SetProperty\(Bumper.Direction,Up,Home\)</onup>\s*<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">ActivateWindow\(1180\)</onup>\s*<onup condition="!Skin.HasSetting\(HomeSwitcher.Vertical\)">300</onup>)'
     def spotlight_up(match):
-        original = match.group(1) + match.group(2) + " + ![" + scope + "]" + match.group(3) + match.group(4) + match.group(5)
+        original = match.group(0).replace('condition="', 'condition="![' + scope + '] + ')
         actions = []
         for n in rows:
             condition = "Window.IsActive(home) + " + row_available(n)
             condition += "".join(" + !" + row_available(later) for later in range(n + 1, 511))
             actions.append('<onup condition="' + condition + '">SetFocus(' + str(n) + ')</onup>')
-        return original + "\n" + "\n".join(actions)
-    source = re.sub(pattern, spotlight_up, source)
+        return "\n".join(actions) + "\n" + original
+    start = source.index('<include name="Hub_Spotlight">')
+    end = source.index('<variable name="Hub_Action_Down">', start)
+    block, count = re.subn(pattern, spotlight_up, source[start:end])
+    if count != 2:
+        raise RuntimeError("Unexpected Spotlight navigation handlers")
+    source = source[:start] + block + source[end:]
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")
     # The shared slide expression also controls widget vertical positioning.
@@ -784,7 +790,7 @@ def apply_overlay(skin_root: Path) -> None:
         bottom += "".join(" + !" + row_available(n) for n in range(last + 1, 511))
         for app in range(501, last):
             condition = bottom + " + " + row_available(app) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % app
-            condition += "".join(" + ![Control.IsEnabled(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, app))
+            condition += "".join(" + ![" + row_available(n) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % n for n in range(501, app))
             wrap_actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % app)
     widget_source = widget_source.replace(focus, focus + "".join(wrap_actions))
     ET.fromstring(widget_source)

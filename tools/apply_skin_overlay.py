@@ -22,6 +22,10 @@ OVERLAY_FILES = (
 BADGE_BUNDLE = PROJECT_ROOT / "skin/assets/uk-certification-badges.json"
 
 
+def row_available(n):
+    return "[Control.IsEnabled(%d) + Integer.IsGreater(Container(%d).NumItems,0)]" % (n, n)
+
+
 def skin_version(addon_xml: Path) -> str:
     root = ET.parse(addon_xml).getroot()
     return root.attrib.get("version", "")
@@ -587,8 +591,6 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     # Spotlight Up wraps to the last visible Home widget.
     import re
     rows = range(501, 511)
-    def row_available(n):
-        return "[Control.IsEnabled(%d) + Integer.IsGreater(Container(%d).NumItems,0)]" % (n, n)
     scope = "Window.IsActive(home) + [" + " | ".join(row_available(n) for n in rows) + "]"
     pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
     def spotlight_up(match):

@@ -7,7 +7,6 @@ import json
 import os
 import random
 import re
-import sqlite3
 import sys
 import time
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -114,6 +113,7 @@ def _app_selected_studios(app):
     return [str(studio).strip() for studio in selected if str(studio).strip()]
 ADDON = xbmcaddon.Addon(ADDON_ID)
 STORE = LocalStore(ADDON)
+_LOCAL_PROGRESS_CACHE = None
 
 
 
@@ -686,6 +686,14 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     # Supply a separate, locale-independent English display label.
     from datetime import date
     properties = dict(properties or {})
+    if resume is None and not folder:
+        resume = _matching_local_resume(info)
+    if resume:
+        position = float(resume.get("position") or 0)
+        total = float(resume.get("total") or 0)
+        properties.setdefault("KodiHome.LocalProgress", "true")
+        properties.setdefault("KodiHome.ProgressPercent", str(
+            int(min(100, max(0, round(position * 100 / total)))) if total else 0))
     if not properties.get("KodiHome.PremiereUK"):
         raw_date = info.get("premiered") or info.get("firstaired")
         if raw_date:
@@ -715,6 +723,33 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     if context:
         item.addContextMenuItems(_context(context))
     xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=folder)
+
+
+def _matching_local_resume(info):
+    """Apply the local resume point to matching items in every Kodi Home widget."""
+    global _LOCAL_PROGRESS_CACHE
+    if _LOCAL_PROGRESS_CACHE is None:
+        _LOCAL_PROGRESS_CACHE = STORE.list_local_progress()
+    media_type = str(info.get("mediatype") or "").lower()
+    db_id = int(info.get("dbid") or 0)
+    for row in _LOCAL_PROGRESS_CACHE:
+        if row.get("media_type") != media_type:
+            continue
+        if db_id and int(row.get("kodi_db_id") or 0) == db_id:
+            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds")}
+        if media_type == "episode":
+            same = (str(row.get("show_title") or "").casefold() ==
+                    str(info.get("tvshowtitle") or "").casefold() and
+                    int(row.get("season") or 0) == int(info.get("season") or 0) and
+                    int(row.get("episode") or 0) == int(info.get("episode") or 0))
+        else:
+            same = (str(row.get("title") or "").casefold() ==
+                    str(info.get("title") or "").casefold() and
+                    (not row.get("year") or not info.get("year") or
+                     int(row.get("year")) == int(info.get("year"))))
+        if same:
+            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds")}
+    return None
 
 
 def _finish(content="videos"):
@@ -829,6 +864,12 @@ def _play(path, info, art=None, start_seconds=0):
     if int(start_seconds or 0) > 0:
         # Kodi's ListItem StartOffset property is expressed in seconds.
         item.setProperty("StartOffset", str(int(start_seconds)))
+
+    # The service reads this canonical route before a resolver replaces it
+    # with a temporary stream URL. It contains no credentials or stream links.
+    xbmcgui.Window(10000).setProperty("KodiHome.PlaybackSource", json.dumps({
+        "path": path, "expires": time.time() + 60,
+    }))
 
     if HANDLE >= 0:
         xbmcplugin.setResolvedUrl(HANDLE, True, item)
@@ -2136,6 +2177,7 @@ def _diagnostics():
 
 def _root():
     _folder("Diagnostics", _url(action="diagnostics"))
+    _folder("Continue Watching", _url(action="continue_watching"))
     _folder("Browse Series", _url(action="browse_series"))
     _folder("Apps", _url(action="apps"))
     _folder("Kodi Favourites", _url(action="kodi_favourites"))
@@ -2200,84 +2242,108 @@ def _library_show_metadata():
     return indexed
 
 
+def _decode_row(row):
+    result = dict(row)
+    for source, target in (("art_json", "art"), ("metadata_json", "metadata")):
+        try:
+            result[target] = json.loads(result.get(source) or "{}")
+        except (TypeError, ValueError):
+            result[target] = {}
+    return result
+
+
+def _continue_item(row, next_episode=False):
+    row = _decode_row(row)
+    position = float(row.get("position_seconds") or 0)
+    duration = float(row.get("duration_seconds") or 0)
+    percent = int(min(100, max(0, round(position * 100 / duration)))) if duration else 0
+    title = row.get("title") or "Untitled"
+    if row.get("media_type") == "episode":
+        title = "%s · S%02dE%02d · %s" % (
+            row.get("show_title") or "Series", int(row.get("season") or 0),
+            int(row.get("episode") or 0), title)
+    properties = {
+        "KodiHome.LocalProgress": "true",
+        "KodiHome.ProgressPercent": str(percent),
+        "KodiHome.NextEpisode": "true" if next_episode else "false",
+    }
+    context = [] if next_episode else [
+        ("Play from beginning", _url(action="play_local", key=row["item_key"], next="0", beginning="1")),
+        ("Remove from Continue Watching", _url(action="hide_continue", key=row["item_key"])),
+    ]
+    info = {"title": row.get("title") or "", "mediatype": row.get("media_type") or "video",
+            "year": row.get("year") or 0, "tvshowtitle": row.get("show_title") or "",
+            "season": row.get("season") or 0, "episode": row.get("episode") or 0,
+            "plot": (row.get("metadata") or {}).get("plot") or ""}
+    target = _url(action="play_local", key=row["item_key"], next="1" if next_episode else "0")
+    _video_item(title, target, info, art=row.get("art"), context=context,
+                properties=properties, resume={"position": position, "total": duration})
+
+
+def _continue_watching():
+    for row in STORE.list_local_progress():
+        _continue_item(row)
+    for row in STORE.list_next_episodes():
+        _continue_item(row, next_episode=True)
+    _finish("videos")
+
+
+def _play_local(params):
+    key = params.get("key", "")
+    is_next = params.get("next") == "1"
+    rows = STORE.list_next_episodes() if is_next else STORE.list_local_progress()
+    row = next((_decode_row(value) for value in rows if value.get("item_key") == key), None)
+    if not row:
+        _notify("This Continue Watching item is no longer available")
+        return
+    path = str(row.get("file_path") or "")
+    if not path:
+        _notify("The next episode is recorded but its source is unavailable")
+        return
+    start = 0 if is_next or params.get("beginning") == "1" else int(float(row.get("position_seconds") or 0))
+    if start:
+        xbmcgui.Window(10000).setProperty("KodiHome.ResumeRequest", json.dumps({
+            "key": row["item_key"], "seconds": start, "expires": time.time() + 60,
+        }))
+    db_id = int(row.get("kodi_db_id") or 0)
+    if db_id:
+        _play_library(row.get("media_type"), db_id, start)
+        return
+    info = {"title": row.get("title") or "", "mediatype": row.get("media_type") or "video",
+            "year": row.get("year") or 0, "tvshowtitle": row.get("show_title") or "",
+            "season": row.get("season") or 0, "episode": row.get("episode") or 0}
+    _play(path, info, row.get("art"), start)
+
+
+def _hide_continue(params):
+    STORE.hide_playback(params.get("key", ""))
+    xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
+    xbmc.executebuiltin("Container.Refresh")
+
+
 def _browse_series():
-    """Show Umbrella Local: In Progress series in last-played order."""
-    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.umbrella)"):
-        _notify("Install and enable Umbrella to browse series history")
-        _finish("tvshows")
-        return
-    try:
-        umbrella = xbmcaddon.Addon("plugin.video.umbrella")
-        database = os.path.join(xbmcvfs.translatePath(umbrella.getAddonInfo("profile")), "watched.db")
-        connection = sqlite3.connect("file:%s?mode=ro" % database, uri=True, timeout=10)
-        connection.row_factory = sqlite3.Row
-        rows = connection.execute(
-            """
-            SELECT imdb_id, tmdb_id, season, episode, title, last_played
-            FROM watched
-            WHERE media_type = 'episode' AND overlay = 5
-            ORDER BY CAST(last_played AS INTEGER) DESC
-            """
-        ).fetchall()
-        connection.close()
-    except Exception as exc:
-        xbmc.log("Kodi Home: could not read Umbrella watched history: %s" % exc, xbmc.LOGERROR)
-        _notify("Umbrella watched history could not be read")
-        _finish("tvshows")
-        return
-
-    last_played = {}
-    last_episode = {}
-    for raw in rows:
-        row = dict(raw)
-        imdb = str(row.get("imdb_id") or "").strip()
-        tmdb = str(row.get("tmdb_id") or "").strip()
-        timestamp = int(row.get("last_played") or 0)
-        for identity in (("imdb", imdb), ("tmdb", tmdb)):
-            if not identity[1] or identity[1] == "0" or identity in last_played:
-                continue
-            last_played[identity] = timestamp
-            last_episode[identity] = (
-                int(row.get("season") or 0),
-                int(row.get("episode") or 0),
-            )
-
-    progress = _umbrella_progress_metadata()
-    shows = []
-    seen_files = set()
-    for metadata in progress.values():
-        target = str(metadata.get("file") or "")
-        if not target.startswith("plugin://plugin.video.umbrella/") or target in seen_files:
-            continue
-        seen_files.add(target)
-        unique = metadata.get("uniqueid") or {}
-        keys = [
-            ("imdb", str(unique.get("imdb") or "").strip()),
-            ("tmdb", str(unique.get("tmdb") or "").strip()),
-        ]
-        timestamp = max((last_played.get(key, 0) for key in keys if key[1]), default=0)
-        episode_position = next((last_episode[key] for key in keys if key[1] and key in last_episode), (0, 0))
-        shows.append((timestamp, episode_position, metadata, target))
-
-    shows.sort(key=lambda entry: entry[0], reverse=True)
-    for _, episode_position, metadata, target in shows:
-        title = str(metadata.get("title") or "Unknown series")
-        year = int(metadata.get("year") or 0)
-        art = metadata.get("art") or {}
-        season, episode = episode_position
-        plot = str(metadata.get("plot") or "")
-        last_episode = "Last watched: S%02dE%02d" % (season, episode)
-        info = {
-            "title": title,
-            "tvshowtitle": title,
-            "mediatype": "tvshow",
-            "year": year,
-            "premiered": metadata.get("premiered") or "",
-            "plot": (last_episode + ("\n\n" + plot if plot else "")),
-            "genre": metadata.get("genre") or [],
-        }
-        _video_item(title, target, info, art=art, folder=True)
+    """List locally tracked series without reading Umbrella's history database."""
+    for raw in STORE.list_series_progress():
+        row = _decode_row(raw)
+        title = row.get("show_title") or "Unknown series"
+        info = {"title": title, "tvshowtitle": title, "mediatype": "tvshow",
+                "year": row.get("year") or 0,
+                "plot": "Last watched: S%02dE%02d" % (int(row.get("season") or 0),
+                                                       int(row.get("episode") or 0))}
+        _video_item(title, _url(action="series_progress", show=title), info,
+                    art=row.get("art"), folder=True)
     _finish("tvshows")
+
+
+def _series_progress(show):
+    rows = [row for row in STORE.list_local_progress()
+            if str(row.get("show_title") or "").casefold() == str(show or "").casefold()]
+    for row in rows:
+        _continue_item(row)
+    for row in STORE.list_next_episodes():
+        if str(row.get("show_title") or "").casefold() == str(show or "").casefold():
+            _continue_item(row, next_episode=True)
+    _finish("episodes")
 
 
 def _refresh_watchlist_metadata():
@@ -2743,12 +2809,24 @@ def main():
     params = {key: values[0] for key, values in query.items() if values}
     action = params.get("action", "root")
 
+    # Compatibility for widgets created by the older local-list routes.
+    if action == "list" and params.get("name") in ("continue", "up_next"):
+        action = "continue_watching"
+
     if action == "root":
         _root()
     elif action == "diagnostics":
         _diagnostics()
+    elif action == "continue_watching":
+        _continue_watching()
     elif action == "browse_series":
         _browse_series()
+    elif action == "series_progress":
+        _series_progress(params.get("show", ""))
+    elif action == "play_local":
+        _play_local(params)
+    elif action == "hide_continue":
+        _hide_continue(params)
     elif action == "apps":
         _app_groups()
     elif action == "kodi_favourites_browse":

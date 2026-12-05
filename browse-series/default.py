@@ -1,33 +1,24 @@
-"""Browse series using Umbrella's own local watch progress."""
+"""Compatibility entry point for Kodi Home's local Browse Series route."""
 import sys
 
-import xbmc
-import xbmcgui
 import xbmcplugin
 
 
-UMBRELLA_PROGRESS = "plugin://plugin.video.umbrella/?action=local_shows_progress"
+KODI_HOME_SERIES = "plugin://plugin.video.kodihome/?action=browse_series"
 
 
 def main():
     handle = int(sys.argv[1])
-    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.umbrella)"):
-        xbmcgui.Dialog().ok(
-            "Browse Series",
-            "Install and enable the Umbrella video add-on to browse your local series history.",
-        )
-        xbmcplugin.endOfDirectory(handle, succeeded=False)
-        return
-
-    item = xbmcgui.ListItem(label="Last Series Played")
+    import xbmcgui
+    item = xbmcgui.ListItem(label="Browse Series")
     item.setInfo("video", {
-        "title": "Last Series Played",
-        "plot": "Open Umbrella's local TV series history, sorted by the last played episode.",
+        "title": "Browse Series",
+        "plot": "Open independently tracked local series progress in Kodi Home.",
     })
     item.setArt({"icon": "DefaultFolder.png", "thumb": "DefaultFolder.png"})
     xbmcplugin.addDirectoryItem(
         handle=handle,
-        url=UMBRELLA_PROGRESS,
+        url=KODI_HOME_SERIES,
         listitem=item,
         isFolder=True,
     )

@@ -1,0 +1,70 @@
+import importlib.util
+import pathlib
+import sys
+import tempfile
+import types
+import unittest
+
+sys.modules.setdefault("xbmcaddon", types.ModuleType("xbmcaddon"))
+vfs = types.ModuleType("xbmcvfs")
+vfs.translatePath = lambda value: value
+sys.modules["xbmcvfs"] = vfs
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location(
+    "kodihome_store", ROOT / "addon/resources/lib/kodihome/store.py")
+store_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(store_module)
+
+
+class Addon:
+    def __init__(self, profile):
+        self.profile = profile
+
+    def getAddonInfo(self, key):
+        return self.profile if key == "profile" else ""
+
+
+class LocalStorePlaybackTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = store_module.LocalStore(Addon(self.temp.name))
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def item(self, episode):
+        return {"item_key": "episode:tmdb:77:s01e%02d" % episode,
+                "media_type": "episode", "title": "Episode %d" % episode,
+                "show_title": "Example", "season": 1, "episode": episode,
+                "file_path": "plugin://umbrella/?season=1&episode=%d" % episode,
+                "art": {"poster": "poster.jpg"}, "metadata": {"series_key": "tmdb:77"}}
+
+    def test_multiple_episodes_coexist_and_hide_is_non_destructive(self):
+        self.store.save_playback(self.item(1), 35, 100)
+        self.store.save_playback(self.item(2), 45, 100)
+        self.assertEqual(len(self.store.list_local_progress()), 2)
+        self.store.hide_playback(self.item(1)["item_key"])
+        self.assertEqual([row["item_key"] for row in self.store.list_local_progress()],
+                         [self.item(2)["item_key"]])
+        self.assertIsNotNone(self.store.get_playback(self.item(1)["item_key"]))
+
+    def test_completion_removes_progress_and_preserves_history(self):
+        item = self.item(1)
+        self.store.save_playback(item, 35, 100)
+        self.store.save_playback(item, 95, 100, completed=True)
+        self.assertEqual(self.store.list_local_progress(), [])
+        with self.store._connection() as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM watched_history").fetchone()[0], 1)
+
+    def test_next_episode_does_not_duplicate_in_progress_episode(self):
+        current, upcoming = self.item(1), self.item(2)
+        self.store.save_playback(current, 95, 100, completed=True)
+        self.store.save_next_episode(upcoming, current["item_key"])
+        self.assertEqual(len(self.store.list_next_episodes()), 1)
+        self.store.save_playback(upcoming, 35, 100)
+        self.assertEqual(self.store.list_next_episodes(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

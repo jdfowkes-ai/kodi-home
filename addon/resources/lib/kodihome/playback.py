@@ -1,0 +1,139 @@
+"""Testable playback qualification and identity helpers for Kodi Home."""
+
+import math
+import time
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+QUALIFY_SECONDS = 30.0
+CHECKPOINT_SECONDS = 30.0
+COMPLETE_RATIO = 0.90
+
+
+def stable_item_key(item):
+    """Return a stable movie or episode key without depending on Umbrella history."""
+    media_type = str(item.get("media_type") or "").lower()
+    if media_type not in ("movie", "episode"):
+        return ""
+    ids = item.get("uniqueid") or {}
+    if media_type == "episode":
+        season, episode = _integer(item.get("season")), _integer(item.get("episode"))
+        if season is None or episode is None:
+            return ""
+        for provider in ("tmdb", "tvdb", "imdb"):
+            value = str(ids.get(provider) or "").strip()
+            if value:
+                return "episode:%s:%s:s%02de%02d" % (provider, value, season, episode)
+        show, year = _slug(item.get("show_title")), _integer(item.get("year")) or 0
+        if show:
+            return "episode:title:%s:%s:s%02de%02d" % (show, year, season, episode)
+    else:
+        for provider in ("tmdb", "imdb"):
+            value = str(ids.get(provider) or "").strip()
+            if value:
+                return "movie:%s:%s" % (provider, value)
+        title, year = _slug(item.get("title")), _integer(item.get("year")) or 0
+        if title:
+            return "movie:title:%s:%s" % (title, year)
+    db_id = _integer(item.get("kodi_db_id"))
+    return "%s:kodi:%s" % (media_type, db_id) if db_id else ""
+
+
+def safe_playback_path(*values):
+    """Keep replayable local/plugin paths and reject resolved HTTP streams."""
+    for value in values:
+        path = str(value or "").strip()
+        if path.startswith(("plugin://", "videodb://", "library://", "special://",
+                            "smb://", "nfs://", "upnp://", "stack://", "rar://", "zip://")):
+            return path
+        if path and "://" not in path:
+            return path
+    return ""
+
+
+def next_episode_path(path, season, episode):
+    """Derive a next-episode plugin URL only when explicit query fields exist."""
+    path = str(path or "")
+    if not path.startswith("plugin://"):
+        return ""
+    parts = urlsplit(path)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    lowered = {key.lower() for key, _ in pairs}
+    season_key = next((key for key in ("season", "season_number") if key in lowered), None)
+    episode_key = next((key for key in ("episode", "episode_number") if key in lowered), None)
+    if not season_key or not episode_key:
+        return ""
+    updated = []
+    for key, value in pairs:
+        if key.lower() == season_key:
+            value = str(int(season))
+        elif key.lower() == episode_key:
+            value = str(int(episode) + 1)
+        updated.append((key, value))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(updated), parts.fragment))
+
+
+class PlaybackSession:
+    """Count real forward playback and emit qualified durable checkpoints."""
+
+    def __init__(self, item, clock=None):
+        self.item = dict(item)
+        self.clock = clock or time.monotonic
+        self.last_clock = self.clock()
+        self.last_position = None
+        self.played_seconds = 0.0
+        self.last_saved_played = 0.0
+        self.qualified = False
+        self.closed = False
+
+    def sample(self, position, duration, speed=1):
+        if self.closed or not _finite(position) or not _finite(duration) or duration <= 0:
+            return None
+        now = self.clock()
+        wall = max(0.0, now - self.last_clock)
+        position = max(0.0, min(float(position), float(duration)))
+        if self.last_position is not None and speed > 0:
+            advance = position - self.last_position
+            if 0 < advance <= max(2.0, wall * 3.0):
+                self.played_seconds += min(advance, wall * max(float(speed), 1.0))
+        self.last_clock, self.last_position = now, position
+        became_qualified = not self.qualified and self.played_seconds >= QUALIFY_SECONDS
+        if became_qualified:
+            self.qualified = True
+        if self.qualified and (became_qualified or self.played_seconds - self.last_saved_played >= CHECKPOINT_SECONDS):
+            self.last_saved_played = self.played_seconds
+            return self._event(position, duration, False)
+        return None
+
+    def stop(self, position, duration, ended=False):
+        if self.closed:
+            return None
+        self.closed = True
+        if not _finite(position) or not _finite(duration) or duration <= 0:
+            return None
+        position = max(0.0, min(float(position), float(duration)))
+        completed = bool(ended or position / float(duration) >= COMPLETE_RATIO)
+        if not self.qualified and not completed:
+            return None
+        return self._event(position, duration, completed)
+
+    def _event(self, position, duration, completed):
+        return {"item": dict(self.item), "position": float(position),
+                "duration": float(duration), "completed": bool(completed)}
+
+
+def _integer(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _finite(value):
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _slug(value):
+    return "-".join(str(value or "").casefold().split())

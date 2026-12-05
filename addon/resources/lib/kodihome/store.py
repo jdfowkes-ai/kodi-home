@@ -1,6 +1,7 @@
 """SQLite persistence for Kodi Home playback and personal lists."""
 
 import json
+import math
 import re
 import sqlite3
 import time
@@ -124,6 +125,14 @@ class LocalStore:
     def _initialize(self):
         with self._connection() as connection:
             schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if 0 < schema_version < 11:
+                backup_path = self.path.with_name("kodi-home.pre-v11.sqlite3")
+                if not backup_path.exists():
+                    backup = sqlite3.connect(str(backup_path))
+                    try:
+                        connection.backup(backup)
+                    finally:
+                        backup.close()
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS playback_progress (
@@ -242,6 +251,25 @@ class LocalStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS next_episode_items (
+                    item_key TEXT PRIMARY KEY,
+                    source_item_key TEXT NOT NULL,
+                    kodi_db_id INTEGER,
+                    title TEXT NOT NULL,
+                    show_title TEXT NOT NULL DEFAULT '',
+                    year INTEGER,
+                    season INTEGER NOT NULL,
+                    episode INTEGER NOT NULL,
+                    file_path TEXT NOT NULL DEFAULT '',
+                    art_json TEXT NOT NULL DEFAULT '{}',
+                    metadata_json TEXT NOT NULL DEFAULT '{}',
+                    unavailable INTEGER NOT NULL DEFAULT 0,
+                    updated_at INTEGER NOT NULL
+                )
+                """
+            )
             app_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(apps)")
             }
@@ -280,7 +308,7 @@ class LocalStore:
                         "INSERT OR IGNORE INTO app_groups (name, sort_order, created_at) VALUES (?, ?, ?)",
                         (name, sort_order, int(time.time())),
                     )
-            connection.execute("PRAGMA user_version = 10")
+            connection.execute("PRAGMA user_version = 11")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.
@@ -610,3 +638,122 @@ class LocalStore:
             )
             return cursor.rowcount > 0
 
+    def save_playback(self, item, position, duration, completed=False):
+        """Persist a qualified playback checkpoint without touching other lists."""
+        position, duration = float(position), float(duration)
+        if not math.isfinite(position) or not math.isfinite(duration) or duration <= 0 or position < 0:
+            raise ValueError("Invalid playback checkpoint")
+        if item["media_type"] not in ("movie", "episode") or not item["item_key"]:
+            raise ValueError("Invalid playback identity")
+        with self._connection() as connection:
+            connection.execute("""
+                INSERT INTO playback_progress
+                (item_key, media_type, kodi_db_id, title, show_title, year, season,
+                 episode, file_path, position_seconds, duration_seconds, art_json,
+                 metadata_json, state, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(item_key) DO UPDATE SET
+                position_seconds=excluded.position_seconds,
+                duration_seconds=excluded.duration_seconds,
+                state=excluded.state, updated_at=excluded.updated_at,
+                file_path=excluded.file_path,
+                art_json=CASE WHEN excluded.art_json='{}' THEN playback_progress.art_json ELSE excluded.art_json END,
+                metadata_json=CASE WHEN excluded.metadata_json='{}' THEN playback_progress.metadata_json ELSE excluded.metadata_json END
+                """, (item["item_key"], item["media_type"], item.get("kodi_db_id"),
+                      item["title"], item.get("show_title", ""), item.get("year"),
+                      item.get("season"), item.get("episode"), item.get("file_path", ""),
+                      min(position, duration), duration, json.dumps(item.get("art") or {}),
+                      json.dumps(item.get("metadata") or {}),
+                      "completed" if completed else "in_progress", time.time_ns()))
+            connection.execute("DELETE FROM hidden_continue_watching WHERE item_key=?",
+                               (item["item_key"],))
+            if completed:
+                watched_at = time.time_ns()
+                connection.execute("""
+                    INSERT INTO watched_history
+                    (playback_id, item_key, media_type, title, show_title, year,
+                     season, episode, file_path, duration_seconds, art_json, watched_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, ("%s:%s" % (item["item_key"], watched_at), item["item_key"],
+                      item["media_type"], item["title"], item.get("show_title", ""),
+                      item.get("year"), item.get("season"), item.get("episode"),
+                      item.get("file_path", ""), duration,
+                      json.dumps(item.get("art") or {}), watched_at))
+                connection.execute("DELETE FROM next_episode_items WHERE item_key=?",
+                                   (item["item_key"],))
+
+    def list_local_progress(self):
+        """Return independently tracked, visible unfinished titles."""
+        with self._connection() as connection:
+            return [dict(row) for row in connection.execute("""
+                SELECT p.* FROM playback_progress p
+                WHERE p.state='in_progress' AND NOT EXISTS
+                (SELECT 1 FROM hidden_continue_watching h WHERE h.item_key=p.item_key)
+                ORDER BY p.updated_at DESC, p.item_key
+                """)]
+
+    def get_playback(self, item_key):
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM playback_progress WHERE item_key=?", (item_key,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def hide_playback(self, item_key):
+        with self._connection() as connection:
+            connection.execute(
+                "INSERT INTO hidden_continue_watching(item_key, hidden_at) VALUES(?, ?) "
+                "ON CONFLICT(item_key) DO UPDATE SET hidden_at=excluded.hidden_at",
+                (item_key, time.time_ns()),
+            )
+
+    def save_next_episode(self, item, source_item_key, unavailable=False):
+        if item.get("media_type") != "episode" or not item.get("item_key"):
+            raise ValueError("Invalid next episode")
+        with self._connection() as connection:
+            connection.execute("""
+                INSERT INTO next_episode_items
+                (item_key, source_item_key, kodi_db_id, title, show_title, year,
+                 season, episode, file_path, art_json, metadata_json, unavailable, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(item_key) DO UPDATE SET
+                    kodi_db_id=COALESCE(excluded.kodi_db_id, next_episode_items.kodi_db_id),
+                    title=excluded.title, show_title=excluded.show_title,
+                    file_path=CASE WHEN excluded.file_path='' THEN next_episode_items.file_path ELSE excluded.file_path END,
+                    art_json=CASE WHEN excluded.art_json='{}' THEN next_episode_items.art_json ELSE excluded.art_json END,
+                    metadata_json=CASE WHEN excluded.metadata_json='{}' THEN next_episode_items.metadata_json ELSE excluded.metadata_json END,
+                    unavailable=excluded.unavailable, updated_at=excluded.updated_at
+            """, (item["item_key"], source_item_key, item.get("kodi_db_id"),
+                  item.get("title") or "Next episode", item.get("show_title") or "",
+                  item.get("year"), item.get("season"), item.get("episode"),
+                  item.get("file_path") or "", json.dumps(item.get("art") or {}),
+                  json.dumps(item.get("metadata") or {}), 1 if unavailable else 0,
+                  time.time_ns()))
+
+    def list_next_episodes(self):
+        with self._connection() as connection:
+            rows = connection.execute("""
+                SELECT n.* FROM next_episode_items n
+                WHERE NOT EXISTS (SELECT 1 FROM playback_progress p
+                                  WHERE p.item_key=n.item_key AND p.state='in_progress')
+                ORDER BY n.updated_at DESC, n.item_key
+            """).fetchall()
+        return [dict(row) for row in rows]
+
+    def list_series_progress(self):
+        with self._connection() as connection:
+            rows = connection.execute("""
+                SELECT * FROM playback_progress
+                WHERE media_type='episode'
+                ORDER BY updated_at DESC, season DESC, episode DESC
+            """).fetchall()
+        result, seen = [], set()
+        for row in rows:
+            item = dict(row)
+            metadata = json.loads(item.get("metadata_json") or "{}")
+            series_key = str(metadata.get("series_key") or item.get("show_title") or "").casefold()
+            if not series_key or series_key in seen:
+                continue
+            seen.add(series_key)
+            result.append(item)
+        return result

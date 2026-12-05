@@ -12,14 +12,13 @@ plugin://plugin.video.kodihome/
 
 | Widget | Path |
 | --- | --- |
-| Continue Watching | plugin://plugin.video.kodihome/?action=list&name=continue |
-| Up Next | plugin://plugin.video.kodihome/?action=list&name=up_next |
-| History | plugin://plugin.video.kodihome/?action=list&name=history |
+| Continue Watching (includes next episodes) | plugin://plugin.video.kodihome/?action=continue_watching |
+| Browse Series | plugin://plugin.video.kodihome/?action=browse_series |
 | Watchlist · All | plugin://plugin.video.kodihome/?action=watchlist_items&bucket=all |
 | Watchlist · Released | plugin://plugin.video.kodihome/?action=watchlist_items&bucket=released |
 | Watchlist · Unreleased | plugin://plugin.video.kodihome/?action=watchlist_items&bucket=unreleased |
 
-Watchlist entries use artwork from their Kodi library metadata. Kodi Home no longer provides Continue Watching, Up Next, or History widget endpoints.
+The older `action=list&name=continue` and `action=list&name=up_next` paths remain compatibility aliases to the combined Continue Watching folder. History is retained internally rather than exposed as a Home widget.
 
 These are widget content endpoints. They do not install a preset home layout or change the skin's visual style.
 

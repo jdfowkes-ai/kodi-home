@@ -18,6 +18,210 @@ LOG_PREFIX = "Kodi Home"
 APP_ART_CACHE_SECONDS = 6 * 60 * 60
 
 
+def _json_rpc(method, params=None):
+    request = {"jsonrpc": "2.0", "id": "kodihome-service", "method": method}
+    if params is not None:
+        request["params"] = params
+    response = json.loads(xbmc.executeJSONRPC(json.dumps(request)))
+    if response.get("error"):
+        raise RuntimeError(response["error"])
+    return response.get("result", {})
+
+
+class _PlaybackPlayer(xbmc.Player):
+    """Forward Kodi callbacks to the independent local playback engine."""
+
+    def __init__(self, engine):
+        super().__init__()
+        self.engine = engine
+
+    def onAVStarted(self):
+        self.engine.request_start()
+
+    def onPlayBackStarted(self):
+        self.engine.request_start()
+
+    def onPlayBackStopped(self):
+        self.engine.finish(False)
+
+    def onPlayBackEnded(self):
+        self.engine.finish(True)
+
+    def onPlayBackError(self):
+        self.engine.finish(False)
+
+
+class _PlaybackEngine:
+    """Read active-player state and persist only qualified real playback."""
+
+    def __init__(self, store):
+        from resources.lib.kodihome import PlaybackSession
+        self.PlaybackSession = PlaybackSession
+        self.store = store
+        self.player = _PlaybackPlayer(self)
+        self.session = None
+        self.start_pending = False
+        self.last_position = 0.0
+        self.last_duration = 0.0
+        self.lock = threading.RLock()
+
+    def request_start(self):
+        with self.lock:
+            # Kodi may emit both Started and AVStarted for one playback.
+            if self.session is None:
+                self.start_pending = True
+
+    def tick(self):
+        with self.lock:
+            if not self.player.isPlayingVideo():
+                return
+            snapshot = self._snapshot()
+            if not snapshot:
+                return
+            item, position, duration, speed = snapshot
+            if self.session is None or self.start_pending:
+                self.session = self.PlaybackSession(item)
+                self.start_pending = False
+                self._apply_requested_resume(item)
+            self.last_position, self.last_duration = position, duration
+            event = self.session.sample(position, duration, speed)
+            if event:
+                self._save(event)
+
+    def finish(self, ended):
+        with self.lock:
+            if not self.session:
+                return
+            event = self.session.stop(self.last_position, self.last_duration, ended=ended)
+            self.session = None
+            self.start_pending = False
+            if event:
+                self._save(event)
+
+    def _snapshot(self):
+        from resources.lib.kodihome import safe_playback_path, stable_item_key
+        try:
+            players = _json_rpc("Player.GetActivePlayers")
+            video = next((entry for entry in players if entry.get("type") == "video"), None)
+            if not video:
+                return None
+            player_id = int(video["playerid"])
+            details = _json_rpc("Player.GetItem", {
+                "playerid": player_id,
+                "properties": ["title", "showtitle", "season", "episode", "year",
+                               "art", "uniqueid", "file", "tvshowid"],
+            }).get("item") or {}
+            properties = _json_rpc("Player.GetProperties", {
+                "playerid": player_id,
+                "properties": ["time", "totaltime", "speed"],
+            })
+            position = self.player.getTime()
+            duration = self.player.getTotalTime()
+            media_type = str(details.get("type") or "").lower()
+            if media_type not in ("movie", "episode"):
+                media_type = "episode" if details.get("showtitle") else "movie"
+            home = xbmcgui.Window(10000)
+            requested_source = ""
+            try:
+                source_request = json.loads(home.getProperty("KodiHome.PlaybackSource") or "{}")
+                if float(source_request.get("expires") or 0) >= time.time():
+                    requested_source = source_request.get("path") or ""
+            except (TypeError, ValueError):
+                pass
+            home.clearProperty("KodiHome.PlaybackSource")
+            source = safe_playback_path(
+                requested_source,
+                xbmc.getInfoLabel("Player.Folderpath"),
+                xbmc.getInfoLabel("ListItem.FileNameAndPath"),
+                details.get("file"),
+            )
+            item = {
+                "media_type": media_type,
+                "kodi_db_id": details.get("id"),
+                "title": details.get("title") or xbmc.getInfoLabel("Player.Title") or "Untitled",
+                "show_title": details.get("showtitle") or xbmc.getInfoLabel("VideoPlayer.TVShowTitle"),
+                "year": details.get("year"),
+                "season": details.get("season"),
+                "episode": details.get("episode"),
+                "file_path": source,
+                "art": details.get("art") or {},
+                "uniqueid": details.get("uniqueid") or {},
+                "metadata": {"uniqueid": details.get("uniqueid") or {},
+                             "tvshowid": details.get("tvshowid"),
+                             "series_key": details.get("showtitle") or ""},
+            }
+            item["item_key"] = stable_item_key(item)
+            if not item["item_key"]:
+                return None
+            return item, float(position), float(duration), int(properties.get("speed") or 0)
+        except Exception as exc:
+            xbmc.log("%s: playback snapshot failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
+            return None
+
+    def _apply_requested_resume(self, item):
+        home = xbmcgui.Window(10000)
+        raw = home.getProperty("KodiHome.ResumeRequest")
+        if not raw:
+            return
+        try:
+            request = json.loads(raw)
+            if float(request.get("expires") or 0) < time.time():
+                home.clearProperty("KodiHome.ResumeRequest")
+                return
+            if request.get("key") != item.get("item_key"):
+                return
+            seconds = float(request.get("seconds") or 0)
+            if seconds > 0:
+                self.player.seekTime(seconds)
+                self.last_position = seconds
+            home.clearProperty("KodiHome.ResumeRequest")
+        except Exception as exc:
+            home.clearProperty("KodiHome.ResumeRequest")
+            xbmc.log("%s: local resume seek failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
+
+    def _save(self, event):
+        try:
+            self.store.save_playback(event["item"], event["position"], event["duration"], event["completed"])
+            xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
+            if event["completed"] and event["item"].get("media_type") == "episode":
+                self._queue_next(event["item"])
+        except Exception as exc:
+            xbmc.log("%s: playback checkpoint failed: %s" % (LOG_PREFIX, exc), xbmc.LOGERROR)
+
+    def _queue_next(self, item):
+        from resources.lib.kodihome import next_episode_path, stable_item_key
+        season, episode = int(item.get("season") or 0), int(item.get("episode") or 0)
+        candidate = None
+        tvshow_id = int((item.get("metadata") or {}).get("tvshowid") or 0)
+        if tvshow_id:
+            try:
+                rows = _json_rpc("VideoLibrary.GetEpisodes", {
+                    "tvshowid": tvshow_id,
+                    "properties": ["title", "showtitle", "season", "episode", "year",
+                                   "art", "file", "uniqueid"],
+                    "sort": {"method": "episode", "order": "ascending"},
+                }).get("episodes", [])
+                rows = sorted(rows, key=lambda row: (int(row.get("season") or 0), int(row.get("episode") or 0)))
+                next_row = next((row for row in rows if (int(row.get("season") or 0), int(row.get("episode") or 0)) > (season, episode)), None)
+                if next_row:
+                    candidate = {"media_type": "episode", "kodi_db_id": next_row.get("episodeid"),
+                                 "title": next_row.get("title") or "Next episode",
+                                 "show_title": next_row.get("showtitle") or item.get("show_title") or "",
+                                 "year": next_row.get("year"), "season": next_row.get("season"),
+                                 "episode": next_row.get("episode"), "file_path": next_row.get("file") or "",
+                                 "art": next_row.get("art") or {}, "uniqueid": next_row.get("uniqueid") or {},
+                                 "metadata": {"tvshowid": tvshow_id, "series_key": item.get("show_title") or ""}}
+            except Exception as exc:
+                xbmc.log("%s: library next episode lookup failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
+        if candidate is None:
+            path = next_episode_path(item.get("file_path"), season, episode)
+            candidate = dict(item, title="Next episode", episode=episode + 1,
+                             file_path=path, kodi_db_id=None)
+        candidate["item_key"] = stable_item_key(candidate)
+        if candidate.get("item_key"):
+            self.store.save_next_episode(candidate, item["item_key"], unavailable=not bool(candidate.get("file_path")))
+
+
 def _refresh_app_artwork_cache():
     # Let the home screen finish loading before gathering artwork in the background.
     time.sleep(60)
@@ -208,8 +412,6 @@ def main():
     except Exception as exc:
         xbmc.log("%s: video back keymap failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
-    # The service now only refreshes the Apps hub's background artwork cache.
-    # Playback is not monitored, and Watchlist entries remain until manually removed.
     monitor = xbmc.Monitor()
     worker = threading.Thread(
         target=_refresh_app_artwork_cache,
@@ -224,6 +426,7 @@ def main():
     widget_revisions = {}
     from resources.lib.kodihome import LocalStore
     spotlight_store = LocalStore(ADDON)
+    playback_engine = _PlaybackEngine(spotlight_store)
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
@@ -233,6 +436,7 @@ def main():
     diagnostic_alternatives = {}
     next_diagnostic = 0
     while not monitor.waitForAbort(0.5):
+        playback_engine.tick()
         try:
             home.setProperty("KodiHome.DiagnosticHeartbeat", str(int(time.time())))
             if xbmcgui.getCurrentWindowId() == 10000 and time.monotonic() >= next_diagnostic:

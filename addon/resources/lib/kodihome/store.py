@@ -735,7 +735,9 @@ class LocalStore:
             rows = connection.execute("""
                 SELECT n.* FROM next_episode_items n
                 WHERE NOT EXISTS (SELECT 1 FROM playback_progress p
-                                  WHERE p.item_key=n.item_key AND p.state='in_progress')
+                                  WHERE p.item_key=n.item_key)
+                AND NOT EXISTS (SELECT 1 FROM hidden_continue_watching h
+                                WHERE h.item_key=n.item_key)
                 ORDER BY n.updated_at DESC, n.item_key
             """).fetchall()
         return [dict(row) for row in rows]

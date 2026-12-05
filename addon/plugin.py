@@ -2282,7 +2282,10 @@ def _continue_item(row, next_episode=False):
 
 def _continue_watching():
     seen = set()
-    for next_episode, rows in ((False, STORE.list_local_progress()), (True, STORE.list_next_episodes())):
+    progress, queued = STORE.list_local_progress(), STORE.list_next_episodes()
+    xbmc.log("Kodi Home CW: directory handle=%s progress=%d queued=%d" %
+             (HANDLE, len(progress), len(queued)), xbmc.LOGINFO)
+    for next_episode, rows in ((False, progress), (True, queued)):
         for row in rows:
             def norm(value):
                 return " ".join(str(value or "").casefold().split())
@@ -2296,6 +2299,7 @@ def _continue_watching():
                 continue
             seen.add(identity)
             _continue_item(row, next_episode=next_episode)
+    xbmc.log("Kodi Home CW: directory handle=%s emitted=%d" % (HANDLE, len(seen)), xbmc.LOGINFO)
     _finish("videos")
 
 

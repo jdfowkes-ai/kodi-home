@@ -687,7 +687,24 @@ class LocalStore:
         with self._connection() as connection:
             return [dict(row) for row in connection.execute("""
                 SELECT p.* FROM playback_progress p
-                WHERE p.state='in_progress' AND NOT EXISTS
+                WHERE p.state='in_progress'
+                AND NOT EXISTS (
+                    SELECT 1 FROM playback_progress newer
+                    WHERE newer.media_type=p.media_type
+                    AND (newer.updated_at>p.updated_at OR
+                         (newer.updated_at=p.updated_at AND newer.item_key<p.item_key))
+                    AND (
+                        (p.media_type='episode' AND trim(p.show_title)<>'' AND
+                         lower(trim(newer.show_title))=lower(trim(p.show_title)) AND
+                         newer.season=p.season AND newer.episode=p.episode AND
+                         (newer.year=p.year OR COALESCE(newer.year,0)=0 OR COALESCE(p.year,0)=0))
+                        OR
+                        (p.media_type='movie' AND trim(p.title)<>'' AND
+                         lower(trim(newer.title))=lower(trim(p.title)) AND
+                         newer.year=p.year AND p.year>0)
+                    )
+                )
+                AND NOT EXISTS
                 (SELECT 1 FROM hidden_continue_watching h WHERE h.item_key=p.item_key)
                 ORDER BY p.updated_at DESC, p.item_key
                 """)]

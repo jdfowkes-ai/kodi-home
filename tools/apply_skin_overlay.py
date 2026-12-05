@@ -783,18 +783,33 @@ def apply_overlay(skin_root: Path) -> None:
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
     widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
-    # Override Down only on the final visible Home row, and only when Apps exists.
-    wrap_actions = []
-    for last in range(501, 511):
-        bottom = "Window.IsActive(home) + Control.HasFocus(%d)" % last
-        bottom += "".join(" + !" + row_available(n) for n in range(last + 1, 511))
-        for app in range(501, last):
-            condition = bottom + " + " + row_available(app) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % app
-            condition += "".join(" + ![" + row_available(n) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % n for n in range(501, app))
-            wrap_actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % app)
-    widget_source = widget_source.replace(focus, focus + "".join(wrap_actions))
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
+
+    # Native grouplists handle Down at their boundary.
+    hubs = skin_root / "1080i/Includes_Hubs.xml"
+    hub_source = hubs.read_text(encoding="utf-8")
+    app_checks = [
+        "[" + row_available(n) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % n
+        for n in range(501, 511)
+    ]
+    scope = "Window.IsActive(home) + [" + " | ".join(app_checks) + "]"
+    actions = []
+    for n, check in enumerate(app_checks, 501):
+        condition = "Window.IsActive(home) + " + check
+        condition += "".join(" + !" + earlier for earlier in app_checks[:n - 501])
+        actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % n)
+    actions.append('<ondown condition="![' + scope + ']">ActivateWindow(1180)</ondown>')
+    for name in ("Hub_Widgets_Grouplist", "Hub_Combined_Widgets_Grouplist"):
+        start = hub_source.index('<include name="' + name + '">')
+        end = hub_source.index('</include>', start)
+        block = hub_source[start:end]
+        native = '<ondown>ActivateWindow(1180)</ondown>'
+        if block.count(native) != 1:
+            raise RuntimeError("Unexpected grouplist Down handler: " + name)
+        hub_source = hub_source[:start] + block.replace(native, "\n            ".join(actions)) + hub_source[end:]
+    ET.fromstring(hub_source)
+    hubs.write_text(hub_source, encoding="utf-8")
 
     # Give only launcher widget paths a dynamic revision suffix.
     row_setup = skin_root / "shortcuts/generator/data/setup/widgets_row.xml"

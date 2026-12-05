@@ -151,6 +151,8 @@ class _PlaybackEngine:
                              "tvshowid": details.get("tvshowid"),
                              "series_key": details.get("showtitle") or ""},
             }
+            if media_type == "episode" and any(item.get(k) is None or int(item[k]) < 0 for k in ("season", "episode")):
+                return None
             item["item_key"] = stable_item_key(item)
             if not item["item_key"]:
                 return None

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.95"
+CUSTOM_ADDON_VERSION = "0.5.96"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -43,34 +43,30 @@ def validate_overlay() -> tuple[dict[Path, bytes], dict[str, bytes]]:
         f"media/flags/color/mpaa/{name}": base64.b64decode(encoded, validate=True)
         for name, encoded in bundle["files"].items()
     }
-    # Render the two corrected badges with transparent corners.
-    # Use standard-library PNG encoding to avoid build dependencies.
-    import struct
-    import zlib
-    def badge(kind):
-        digits = {"1": ["010","110","010","010","111"], "8": ["111","101","111","101","111"], "P": ["110","101","110","100","100"], "G": ["111","100","101","101","111"]}
-        label = "18" if kind == "18" else "PG"
-        scale = 7 if kind == "18" else 5
-        top = 30 if kind == "18" else 57
-        left = (96 - 7 * scale) // 2
-        rows = bytearray()
-        for y in range(96):
-            rows.append(0)
-            for x in range(96):
-                if kind == "18":
-                    inside = (x-47.5)**2 + (y-47.5)**2 <= 44**2
-                    color = (205, 25, 40, 255)
-                else:
-                    inside = 5 <= y <= 90 and abs(x-47.5) <= (y-5)*0.54
-                    color = (245, 190, 30, 255)
-                tx, ty = (x-left)//scale, (y-top)//scale
-                ink = 0 <= ty < 5 and 0 <= tx < 7 and tx != 3 and digits[label[tx//4]][ty][tx%4] == "1"
-                rows.extend(((255,255,255,255) if kind == "18" else (25,25,25,255)) if inside and ink else color if inside else (0,0,0,0))
-        def chunk(tag, data):
-            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag+data) & 0xffffffff)
-        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB",96,96,8,6,0,0,0)) + chunk(b"IDAT",zlib.compress(rows)) + chunk(b"IEND",b"")
-    for kind in ("PG", "18"):
-        assets["media/flags/color/mpaa/UK %s.png" % kind] = badge(kind)
+    # Modern BBFC source artwork: Wikimedia Commons, BBFC 2019 classification symbols.
+    # Download at build time; never substitute approximate lettering.
+    import hashlib
+    import urllib.request
+    import subprocess
+    import tempfile
+    for kind in ("U", "PG", "12", "12A", "15", "18"):
+        filename = "BBFC_%s_2019.svg" % kind
+        digest = hashlib.md5(filename.encode("utf-8")).hexdigest()
+        url = "https://upload.wikimedia.org/wikipedia/commons/%s/%s/%s" % (digest[0], digest[:2], filename)
+        request = urllib.request.Request(url, headers={"User-Agent": "KodiHome/0.5.96 (https://github.com/jdfowkes-ai/kodi-home)"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            svg = response.read(100000)
+        if not ET.fromstring(svg).tag.endswith("}svg"):
+            raise RuntimeError("Invalid BBFC source: " + filename)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "badge.svg"
+            target = Path(tmp) / "badge.png"
+            source.write_bytes(svg)
+            subprocess.run(["rsvg-convert", "--width", "256", "--height", "256", "--keep-aspect-ratio", "--output", str(target), str(source)], check=True)
+            png = target.read_bytes()
+            if not png.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                raise RuntimeError("Invalid converted badge: " + filename)
+            assets["media/flags/color/mpaa/UK %s.png" % kind] = png
     return overlay_files, assets
 
 

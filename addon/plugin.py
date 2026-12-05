@@ -2297,7 +2297,15 @@ def _play_local(params):
     if not row:
         _notify("This Continue Watching item is no longer available")
         return
-    path = str(row.get("file_path") or "") or umbrella_playback_path(row)
+    from resources.lib.kodihome import safe_playback_path
+    stored = safe_playback_path(row.get("file_path"))
+    # Only reuse a captured Umbrella route if it is a playable entry point.
+    if stored.startswith("plugin://plugin.video.umbrella/"):
+        from urllib.parse import urlparse, parse_qs
+        action = parse_qs(urlparse(stored).query).get("action", [""])[0]
+        if action != "play_Item":
+            stored = ""
+    path = stored or umbrella_playback_path(row)
     if not path:
         _notify("The next episode is recorded but its source is unavailable")
         if HANDLE >= 0:

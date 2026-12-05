@@ -64,7 +64,7 @@ def validate_overlay() -> tuple[dict[Path, bytes], dict[str, bytes]]:
             source.write_bytes(svg)
             subprocess.run(["rsvg-convert", "--width", "256", "--height", "256", "--keep-aspect-ratio", "--output", str(target), str(source)], check=True)
             png = target.read_bytes()
-            if not png.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+            if not png.startswith(bytes.fromhex("89504e470d0a1a0a")):
                 raise RuntimeError("Invalid converted badge: " + filename)
             assets["media/flags/color/mpaa/UK %s.png" % kind] = png
     return overlay_files, assets

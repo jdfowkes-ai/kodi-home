@@ -151,7 +151,9 @@ class _PlaybackEngine:
                              "tvshowid": details.get("tvshowid"),
                              "series_key": details.get("showtitle") or ""},
             }
-            if media_type == "episode" and any(item.get(k) is None or int(item[k]) < 0 for k in ("season", "episode")):
+            if item.get("show_title"):
+                item["media_type"] = "episode"
+            if item["media_type"] == "episode" and any(item.get(k) is None or int(item[k]) < 0 for k in ("season", "episode")):
                 return None
             item["item_key"] = stable_item_key(item)
             if not item["item_key"]:
@@ -196,8 +198,8 @@ class _PlaybackEngine:
             if event["completed"] and event["item"].get("media_type") == "episode":
                 self._queue_next(event["item"])
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
-            if not self.player.isPlayingVideo():
-                xbmc.executebuiltin("Container.Refresh")
+            # Do not refresh an arbitrary active container during playback teardown.
+            # The revision property remains available to widget consumers.
         except Exception as exc:
             xbmc.log("%s: playback checkpoint failed: %s" % (LOG_PREFIX, exc), xbmc.LOGERROR)
 

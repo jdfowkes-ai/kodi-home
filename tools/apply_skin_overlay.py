@@ -595,12 +595,8 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     scope = "Window.IsActive(home) + [" + " | ".join(row_available(n) for n in rows) + "]"
     pattern = r'(<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">SetProperty\(Bumper.Direction,Up,Home\)</onup>\s*<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">ActivateWindow\(1180\)</onup>\s*<onup condition="!Skin.HasSetting\(HomeSwitcher.Vertical\)">300</onup>)'
     def spotlight_up(match):
-        original = match.group(0).replace('condition="', 'condition="![' + scope + '] + ')
-        actions = []
-        for n in rows:
-            condition = "Window.IsActive(home) + " + row_available(n)
-            condition += "".join(" + !" + row_available(later) for later in range(n + 1, 511))
-            actions.append('<onup condition="' + condition + '">' + str(n) + '</onup>')
+        original = match.group(0).replace('condition="', 'condition="!Window.IsActive(home) + ')
+        actions = ['<onup condition="Window.IsActive(home)">RunScript(special://home/addons/plugin.video.kodihome/service.py,spotlight_up)</onup>']
         return "\n".join(actions) + "\n" + original
     start = source.index('<include name="Hub_Spotlight">')
     end = source.index('<variable name="Hub_Action_Down">', start)

@@ -610,3 +610,42 @@ class LocalStore:
             )
             return cursor.rowcount > 0
 
+    def save_playback(self, item, position, duration, completed=False):
+        """Persist a qualified playback checkpoint without touching other lists."""
+        position, duration = float(position), float(duration)
+        if duration <= 0 or position < 0:
+            raise ValueError("Invalid playback checkpoint")
+        if item["media_type"] not in ("movie", "episode") or not item["item_key"]:
+            raise ValueError("Invalid playback identity")
+        with self._connection() as connection:
+            connection.execute("""
+                INSERT INTO playback_progress
+                (item_key, media_type, kodi_db_id, title, show_title, year, season,
+                 episode, file_path, position_seconds, duration_seconds, art_json,
+                 metadata_json, state, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(item_key) DO UPDATE SET
+                position_seconds=excluded.position_seconds,
+                duration_seconds=excluded.duration_seconds,
+                state=excluded.state, updated_at=excluded.updated_at,
+                file_path=excluded.file_path,
+                art_json=CASE WHEN excluded.art_json='{}' THEN playback_progress.art_json ELSE excluded.art_json END,
+                metadata_json=CASE WHEN excluded.metadata_json='{}' THEN playback_progress.metadata_json ELSE excluded.metadata_json END
+                """, (item["item_key"], item["media_type"], item.get("kodi_db_id"),
+                      item["title"], item.get("show_title", ""), item.get("year"),
+                      item.get("season"), item.get("episode"), item.get("file_path", ""),
+                      min(position, duration), duration, json.dumps(item.get("art") or {}),
+                      json.dumps(item.get("metadata") or {}),
+                      "completed" if completed else "in_progress", int(time.time())))
+            connection.execute("DELETE FROM hidden_continue_watching WHERE item_key=?",
+                               (item["item_key"],))
+
+    def list_local_progress(self):
+        """Return independently tracked, visible unfinished titles."""
+        with self._connection() as connection:
+            return [dict(row) for row in connection.execute("""
+                SELECT p.* FROM playback_progress p
+                WHERE p.state='in_progress' AND NOT EXISTS
+                (SELECT 1 FROM hidden_continue_watching h WHERE h.item_key=p.item_key)
+                ORDER BY p.updated_at DESC, p.item_key
+                """)]

@@ -133,9 +133,8 @@ class _PlaybackEngine:
             home.clearProperty("KodiHome.PlaybackSource")
             source = safe_playback_path(
                 requested_source,
-                xbmc.getInfoLabel("Player.Folderpath"),
-                xbmc.getInfoLabel("ListItem.FileNameAndPath"),
                 details.get("file"),
+                xbmc.getInfoLabel("Player.Folderpath"),
             )
             item = {
                 "media_type": media_type,

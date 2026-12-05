@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.97"
+CUSTOM_ADDON_VERSION = "0.5.98"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -835,9 +835,6 @@ def apply_overlay(skin_root: Path) -> None:
     addon_root.set("id", CUSTOM_ADDON_ID)
     addon_root.set("name", CUSTOM_ADDON_NAME)
     addon_root.set("version", CUSTOM_ADDON_VERSION)
-    for dependency in addon_root.findall("./requires/import"):
-        if dependency.get("addon") == "script.skinvariables":
-            dependency.set("version", "2.2.14+matrix.1")
     addon_tree.write(addon_xml, encoding="UTF-8", xml_declaration=True)
 
     print(

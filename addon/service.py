@@ -426,8 +426,32 @@ def main():
             xbmc.log("%s: launcher return refresh failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
 
+def _spotlight_up():
+    if xbmcgui.getCurrentWindowId() != 10000:
+        return
+    for control in range(510, 500, -1):
+        try:
+            count = int(xbmc.getInfoLabel("Container(%d).NumItems" % control) or "0")
+        except ValueError:
+            continue
+        if count <= 0:
+            continue
+        label = xbmc.getInfoLabel("Container(%d).ListItemAbsolute(0).Label" % control)
+        if count == 1 and label == xbmc.getLocalizedString(31046):
+            continue
+        try:
+            xbmcgui.Window(10000).setFocusId(control)
+            if xbmcgui.Window(10000).getFocusId() == control:
+                return
+        except RuntimeError:
+            continue
+    xbmc.executebuiltin("SetFocus(602)")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "launcher_context":
+    if len(sys.argv) > 1 and sys.argv[1] == "spotlight_up":
+        _spotlight_up()
+    elif len(sys.argv) > 1 and sys.argv[1] == "launcher_context":
         _home_context()
     else:
         main()

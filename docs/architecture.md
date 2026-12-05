@@ -8,9 +8,15 @@ The Arctic Fuse 3 integration presents the Apps and Library hubs and the media i
 
 ### Kodi Home add-on (addon/)
 
-The Kodi Home video add-on provides independent Apps, Kodi Favourites, Umbrella Networks, library, and Watchlist routes. Watchlist membership changes only through explicit add/remove actions. The startup service refreshes cached artwork for the Apps hub and does not observe playback.
+The Kodi Home video add-on provides independent Continue Watching, Browse
+Series, Apps, Kodi Favourites, Umbrella Networks, library, and Watchlist routes.
+Watchlist membership changes only through explicit add/remove actions.
 
-Continue Watching, Up Next, History, and automatic playback tracking have been removed from the active add-on interface and service. Their old SQLite tables remain untouched during upgrade so saved data is not deleted.
+The startup service observes Kodi's active video player. A testable state
+machine excludes pauses, buffering and seeks, qualifies after 30 seconds of
+real forward playback, checkpoints every 30 seconds and on stop, and marks
+playback complete at 90%. Only stable metadata and replayable plugin/library
+paths are saved; resolved HTTP stream URLs are rejected.
 
 ### Build and release tools (tools/)
 
@@ -21,7 +27,9 @@ Build from checked-in source and verify package contents and version metadata be
 - **App groups:** local app identifiers, labels, group membership, sort order, selected logo, and selected background source.
 - **Watchlist:** item identity, add date, release metadata, and the user's selected metadata/artwork values or source references.
 - **Kodi library:** Kodi remains authoritative for library entries and .strm paths.
-- **Legacy playback tables:** retained but no longer read or updated by Kodi Home.
+- **Playback:** local per-movie and per-episode checkpoints, completion history,
+  hidden Continue Watching entries and next episodes. Umbrella's history is not
+  read or modified.
 
 ## Manual Watchlist flow
 

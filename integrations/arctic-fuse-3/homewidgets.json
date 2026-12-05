@@ -1,5 +1,17 @@
 [
   {
+    "label": "Continue Watching",
+    "icon": "",
+    "path": "plugin://plugin.video.kodihome/?action=continue_watching",
+    "target": "videos"
+  },
+  {
+    "label": "Browse Series",
+    "icon": "",
+    "path": "plugin://plugin.video.kodihome/?action=browse_series",
+    "target": "videos"
+  },
+  {
     "label": "Watchlist · All",
     "icon": "",
     "path": "plugin://plugin.video.kodihome/?action=watchlist_items&bucket=all",

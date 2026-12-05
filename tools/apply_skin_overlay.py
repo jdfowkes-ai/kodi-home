@@ -434,14 +434,6 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     block = block.replace('<definition>', '<definition>\n'
         '            <onleft condition="' + row_scope + '">$PARAM[id]</onleft>\n'
         '            <onright condition="' + row_scope + '">$PARAM[id]</onright>', 1)
-    # The Info button is a separate focusable control, not the Play button.
-    info_button = '<param name="id">312</param>'
-    if info_button not in block:
-        raise RuntimeError("Missing Spotlight Info button")
-    native_up = re.search(pattern, (skin_root / "1080i/Includes_Hubs.xml").read_text(encoding="utf-8"))
-    if native_up is None:
-        raise RuntimeError("Missing native Spotlight Up")
-    block = block.replace(info_button, info_button + "\\n" + spotlight_up(native_up), 1)
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     actions.write_text(source, encoding="utf-8")
@@ -615,6 +607,14 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     block, count = re.subn(pattern, spotlight_up, source[start:end])
     if count != 2:
         raise RuntimeError("Unexpected Spotlight navigation handlers")
+    # The Info button is a separate focusable control, not the Play button.
+    info_button = '<param name="id">312</param>'
+    if info_button not in block:
+        raise RuntimeError("Missing Spotlight Info button")
+    native_up = re.search(pattern, (skin_root / "1080i/Includes_Hubs.xml").read_text(encoding="utf-8"))
+    if native_up is None:
+        raise RuntimeError("Missing native Spotlight Up")
+    block = block.replace(info_button, info_button + "\n" + spotlight_up(native_up), 1)
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     hubs.write_text(source, encoding="utf-8")

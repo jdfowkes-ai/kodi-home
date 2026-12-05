@@ -82,9 +82,9 @@ class _PlaybackEngine:
                 return
             item, position, duration, speed = snapshot
             if self.session is None or self.start_pending:
+                self._apply_requested_resume(item)
                 self.session = self.PlaybackSession(item)
                 self.start_pending = False
-                self._apply_requested_resume(item)
             self.last_position, self.last_duration = position, duration
             event = self.session.sample(position, duration, speed)
             if event:
@@ -170,7 +170,13 @@ class _PlaybackEngine:
                 home.clearProperty("KodiHome.ResumeRequest")
                 return
             if request.get("key") != item.get("item_key"):
-                return
+                identity = request.get("identity") or {}
+                def norm(value):
+                    return str(value or "").strip().casefold()
+                fields = ("media_type", "show_title", "season", "episode") if item.get("media_type") == "episode" else ("media_type", "title", "year")
+                if not identity or not all(norm(identity.get(k)) == norm(item.get(k)) for k in fields):
+                    return
+                item["item_key"] = request["key"]
             seconds = float(request.get("seconds") or 0)
             if seconds > 0:
                 self.player.seekTime(seconds)

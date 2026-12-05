@@ -2176,6 +2176,7 @@ def _diagnostics():
 
 
 def _root():
+    _folder("Playback Diagnostics", _url(action="playback_diagnostics"))
     _folder("Diagnostics", _url(action="diagnostics"))
     _folder("Continue Watching", _url(action="continue_watching"))
     _folder("Browse Series", _url(action="browse_series"))
@@ -2280,6 +2281,30 @@ def _continue_item(row, next_episode=False):
                 properties=properties, resume={"position": position, "total": duration})
 
 
+def _playback_diagnostics():
+    home = xbmcgui.Window(10000)
+    progress = STORE.list_local_progress()
+    queued = STORE.list_next_episodes()
+    lines = ["Kodi Home " + xbmcaddon.Addon().getAddonInfo("version"),
+             "Visible local progress: %d | Next: %d" % (len(progress), len(queued)),
+             "Last directory: " + (home.getProperty("KodiHome.CWDiagnostic") or "Not observed"),
+             "Revision: " + (home.getProperty("KodiHome.PlaybackRevision") or "-")]
+    with STORE._connection() as connection:
+        raw = [dict(row) for row in connection.execute(
+            "SELECT * FROM playback_progress ORDER BY updated_at DESC, item_key")]
+    lines.append("Raw playback records: %d" % len(raw))
+    for label, rows in (("LOCAL RECORDS", raw), ("QUEUED NEXT", queued)):
+        lines.append("")
+        lines.append(label)
+        for row in rows:
+            key = hashlib.sha256(str(row.get("item_key", "")).encode("utf-8")).hexdigest()[:12]
+            lines.append("%s | %s | %s" % (key, row.get("state", "next"), row.get("show_title") or row.get("title") or "-"))
+            lines.append("S%s E%s | %s" % (row.get("season"), row.get("episode"), row.get("title") or "-"))
+            lines.append("Position %ss / %ss" % (row.get("position", 0), row.get("duration", 0)))
+    xbmcgui.Dialog().textviewer("Kodi Home - Playback Diagnostics", "\n".join(lines))
+    _finish()
+
+
 def _continue_watching():
     seen = set()
     progress, queued = STORE.list_local_progress(), STORE.list_next_episodes()
@@ -2300,6 +2325,13 @@ def _continue_watching():
             seen.add(identity)
             _continue_item(row, next_episode=next_episode)
     xbmc.log("Kodi Home CW: directory handle=%s emitted=%d" % (HANDLE, len(seen)), xbmc.LOGINFO)
+    home = xbmcgui.Window(10000)
+    try:
+        calls = int(home.getProperty("KodiHome.CWCalls") or "0") + 1
+    except ValueError:
+        calls = 1
+    home.setProperty("KodiHome.CWCalls", str(calls))
+    home.setProperty("KodiHome.CWDiagnostic", "Calls %d | Handle %s | Progress %d | Next %d | Emitted %d" % (calls, HANDLE, len(progress), len(queued), len(seen)))
     _finish("videos")
 
 
@@ -2844,6 +2876,8 @@ def main():
 
     if action == "root":
         _root()
+    elif action == "playback_diagnostics":
+        _playback_diagnostics()
     elif action == "diagnostics":
         _diagnostics()
     elif action == "continue_watching":

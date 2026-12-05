@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.98"
+CUSTOM_ADDON_VERSION = "0.5.99"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -434,6 +434,14 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
     block = block.replace('<definition>', '<definition>\n'
         '            <onleft condition="' + row_scope + '">$PARAM[id]</onleft>\n'
         '            <onright condition="' + row_scope + '">$PARAM[id]</onright>', 1)
+    # The Info button is a separate focusable control, not the Play button.
+    info_button = '<param name="id">312</param>'
+    if block.count(info_button) != 1:
+        raise RuntimeError("Unexpected Spotlight Info button")
+    native_up = re.search(pattern, (skin_root / "1080i/Includes_Hubs.xml").read_text(encoding="utf-8"))
+    if native_up is None:
+        raise RuntimeError("Missing native Spotlight Up")
+    block = block.replace(info_button, info_button + "\\n" + spotlight_up(native_up), 1)
     source = source[:start] + block + source[end:]
     ET.fromstring(source)
     actions.write_text(source, encoding="utf-8")
@@ -600,7 +608,7 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         for n in rows:
             condition = "Window.IsActive(home) + " + row_available(n)
             condition += "".join(" + !" + row_available(later) for later in range(n + 1, 511))
-            actions.append('<onup condition="' + condition + '">SetFocus(' + str(n) + ')</onup>')
+            actions.append('<onup condition="' + condition + '">' + str(n) + '</onup>')
         return "\n".join(actions) + "\n" + original
     start = source.index('<include name="Hub_Spotlight">')
     end = source.index('<variable name="Hub_Action_Down">', start)

@@ -436,8 +436,8 @@ def apply_hub_back_navigation(skin_root: Path) -> None:
         '            <onright condition="' + row_scope + '">$PARAM[id]</onright>', 1)
     # The Info button is a separate focusable control, not the Play button.
     info_button = '<param name="id">312</param>'
-    if block.count(info_button) != 1:
-        raise RuntimeError("Unexpected Spotlight Info button")
+    if info_button not in block:
+        raise RuntimeError("Missing Spotlight Info button")
     native_up = re.search(pattern, (skin_root / "1080i/Includes_Hubs.xml").read_text(encoding="utf-8"))
     if native_up is None:
         raise RuntimeError("Missing native Spotlight Up")

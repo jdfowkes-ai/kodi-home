@@ -2281,10 +2281,21 @@ def _continue_item(row, next_episode=False):
 
 
 def _continue_watching():
-    for row in STORE.list_local_progress():
-        _continue_item(row)
-    for row in STORE.list_next_episodes():
-        _continue_item(row, next_episode=True)
+    seen = set()
+    for next_episode, rows in ((False, STORE.list_local_progress()), (True, STORE.list_next_episodes())):
+        for row in rows:
+            def norm(value):
+                return " ".join(str(value or "").casefold().split())
+            if next_episode or row.get("media_type") == "episode":
+                identity = ("episode", norm(row.get("show_title")), row.get("season"), row.get("episode"))
+                if not identity[1] or identity[2] is None or identity[3] is None:
+                    identity = ("key", row["item_key"])
+            else:
+                identity = ("movie", norm(row.get("title")), row.get("year") or 0)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            _continue_item(row, next_episode=next_episode)
     _finish("videos")
 
 

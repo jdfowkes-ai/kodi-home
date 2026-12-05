@@ -2314,7 +2314,7 @@ def _continue_watching():
         for row in rows:
             def norm(value):
                 return " ".join(str(value or "").casefold().split())
-            if next_episode or row.get("media_type") == "episode":
+            if next_episode or row.get("media_type") == "episode" or row.get("show_title"):
                 if any(row.get(k) is None or int(row[k]) < 0 for k in ("season", "episode")):
                     continue
                 identity = ("episode", norm(row.get("show_title")), row.get("season"), row.get("episode"))
@@ -2334,9 +2334,7 @@ def _continue_watching():
         calls = 1
     home.setProperty("KodiHome.CWCalls", str(calls))
     home.setProperty("KodiHome.CWDiagnostic", "Calls %d | Handle %s | Progress %d | Next %d | Emitted %d" % (calls, HANDLE, len(progress), len(queued), len(seen)))
-    xbmcplugin.setContent(HANDLE, "videos")
-    xbmcplugin.addSortMethod(HANDLE, xbmcplugin.SORT_METHOD_UNSORTED)
-    xbmcplugin.endOfDirectory(HANDLE, updateListing=True, cacheToDisc=False)
+    _finish("videos")
 
 
 def _play_local(params):

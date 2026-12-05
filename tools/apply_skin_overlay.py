@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.97"
+CUSTOM_ADDON_VERSION = "0.5.98"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -23,8 +23,8 @@ BADGE_BUNDLE = PROJECT_ROOT / "skin/assets/uk-certification-badges.json"
 
 
 def row_available(n):
-    return ("[Control.IsVisible(%d) + Integer.IsGreater(Container(%d).NumItems,0) + "
-            "![Integer.IsEqual(Container(%d).NumItems,1) + String.IsEqual(Container(%d).ListItemAbsolute(0).Label,$LOCALIZE[31046])]]") % (n, n, n, n)
+    return ("[Integer.IsGreater(Container(%d).NumItems,0) + "
+            "![Integer.IsEqual(Container(%d).NumItems,1) + String.IsEqual(Container(%d).ListItemAbsolute(0).Label,$LOCALIZE[31046])]]") % (n, n, n)
 
 
 def skin_version(addon_xml: Path) -> str:
@@ -643,7 +643,7 @@ def apply_launcher_context_overlay(skin_root: Path) -> None:
         raise RuntimeError("Unexpected context dialog")
     active = "String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)"
     rows = range(501, 511)
-    checks = [(i, "String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % i) for i in rows]
+    checks = [(i, "String.IsEqual(Container(%d).ListItemAbsolute(0).Property(KodiHome.AppTile),true)" % i) for i in rows]
     target_actions = "\n".join(
         '<onload condition="' + check + ' + Integer.IsEqual(Window(Home).Property(TMDbHelper.WidgetContainer),' + str(i) + ')">SetProperty(KodiHome.ContextTarget,$INFO[Container(' + str(i) + ').ListItem.FileNameAndPath],Home)</onload>'
         for i, check in checks
@@ -835,9 +835,6 @@ def apply_overlay(skin_root: Path) -> None:
     addon_root.set("id", CUSTOM_ADDON_ID)
     addon_root.set("name", CUSTOM_ADDON_NAME)
     addon_root.set("version", CUSTOM_ADDON_VERSION)
-    for dependency in addon_root.findall("./requires/import"):
-        if dependency.get("addon") == "script.skinvariables":
-            dependency.set("version", "2.2.14+matrix.1")
     addon_tree.write(addon_xml, encoding="UTF-8", xml_declaration=True)
 
     print(

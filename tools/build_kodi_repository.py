@@ -97,25 +97,6 @@ def build(site_dir, skin_source):
     _, dependency_id, dependency_version = addon_metadata(dependency_xml)
     if (dependency_id, dependency_version) != ("script.skinvariables", "2.2.14"):
         raise RuntimeError("Unexpected Skin Variables dependency")
-    # Preserve the official editor for other skins; use the configured picker
-    # only for Kodi Home's custom skin.
-    editor = dependency_source / "resources/lib/filterdir/editor.py"
-    source = editor.read_text(encoding="utf-8")
-    original = "item = directory_browser.get_directory(path='library://video/')"
-    if source.count(original) != 1:
-        raise RuntimeError("Unexpected Skin Variables filter editor")
-    replacement = (
-        "item = directory_browser.get_directory(path="
-        "'grouping://shortcuts/' if __import__('xbmc').getSkinDir() == "
-        + repr(skin_id) + " else 'library://video/')"
-    )
-    source = source.replace(original, replacement)
-    compile(source, str(editor), "exec")
-    editor.write_text(source, encoding="utf-8")
-    dependency_version = "2.2.14+matrix.1"
-    dependency_tree = ET.parse(dependency_xml)
-    dependency_tree.getroot().set("version", dependency_version)
-    dependency_tree.write(dependency_xml, encoding="UTF-8", xml_declaration=True)
     package_addon(dependency_source, site_dir / dependency_id / (dependency_id + "-" + dependency_version + ".zip"), dependency_id)
 
     addons = ET.Element("addons")

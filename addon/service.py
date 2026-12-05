@@ -74,6 +74,8 @@ class _PlaybackEngine:
     def tick(self):
         with self.lock:
             if not self.player.isPlayingVideo():
+                if self.session is not None:
+                    self.finish(False)
                 return
             snapshot = self._snapshot()
             if not snapshot:
@@ -184,9 +186,11 @@ class _PlaybackEngine:
     def _save(self, event):
         try:
             self.store.save_playback(event["item"], event["position"], event["duration"], event["completed"])
-            xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
             if event["completed"] and event["item"].get("media_type") == "episode":
                 self._queue_next(event["item"])
+            xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
+            if not self.player.isPlayingVideo():
+                xbmc.executebuiltin("Container.Refresh")
         except Exception as exc:
             xbmc.log("%s: playback checkpoint failed: %s" % (LOG_PREFIX, exc), xbmc.LOGERROR)
 

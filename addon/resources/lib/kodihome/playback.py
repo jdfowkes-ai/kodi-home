@@ -68,6 +68,9 @@ def next_episode_path(path, season, episode):
             value = str(int(season))
         elif key.lower() == episode_key:
             value = str(int(episode) + 1)
+        elif key.lower() in ("meta", "metadata", "title", "episode_title", "premiered", "firstaired", "plot", "thumb", "poster", "fanart", "episodeid", "episode_id"):
+            # These fields describe the previous episode, not the new one.
+            continue
         updated.append((key, value))
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(updated), parts.fragment))
 

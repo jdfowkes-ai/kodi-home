@@ -2300,7 +2300,7 @@ def _playback_diagnostics():
             key = hashlib.sha256(str(row.get("item_key", "")).encode("utf-8")).hexdigest()[:12]
             lines.append("%s | %s | %s" % (key, row.get("state", "next"), row.get("show_title") or row.get("title") or "-"))
             lines.append("S%s E%s | %s" % (row.get("season"), row.get("episode"), row.get("title") or "-"))
-            lines.append("Position %ss / %ss" % (row.get("position", 0), row.get("duration", 0)))
+            lines.append("Position %ss / %ss" % (row.get("position_seconds", 0), row.get("duration_seconds", 0)))
     xbmcgui.Dialog().textviewer("Kodi Home - Playback Diagnostics", "\n".join(lines))
     _finish()
 
@@ -2315,6 +2315,8 @@ def _continue_watching():
             def norm(value):
                 return " ".join(str(value or "").casefold().split())
             if next_episode or row.get("media_type") == "episode":
+                if any(row.get(k) is None or int(row[k]) < 0 for k in ("season", "episode")):
+                    continue
                 identity = ("episode", norm(row.get("show_title")), row.get("season"), row.get("episode"))
                 if not identity[1] or identity[2] is None or identity[3] is None:
                     identity = ("key", row["item_key"])
@@ -2332,7 +2334,9 @@ def _continue_watching():
         calls = 1
     home.setProperty("KodiHome.CWCalls", str(calls))
     home.setProperty("KodiHome.CWDiagnostic", "Calls %d | Handle %s | Progress %d | Next %d | Emitted %d" % (calls, HANDLE, len(progress), len(queued), len(seen)))
-    _finish("videos")
+    xbmcplugin.setContent(HANDLE, "videos")
+    xbmcplugin.addSortMethod(HANDLE, xbmcplugin.SORT_METHOD_UNSORTED)
+    xbmcplugin.endOfDirectory(HANDLE, updateListing=True, cacheToDisc=False)
 
 
 def _play_local(params):

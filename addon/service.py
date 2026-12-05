@@ -179,7 +179,29 @@ def _notify_installed_versions():
     os.replace(path + ".tmp", path)
 
 
+def _install_favourites_node():
+    """Expose the existing Favourites widget in the native video picker."""
+    import shutil
+    directory = xbmcvfs.translatePath("special://profile/library/video")
+    if not os.path.isdir(directory):
+        source = xbmcvfs.translatePath("special://xbmc/system/library/video")
+        if not os.path.isdir(source):
+            raise RuntimeError("Default video nodes unavailable")
+        shutil.copytree(source, directory)
+    path = os.path.join(directory, "kodihome_favourites.xml")
+    payload = ('<node order="99" type="folder"><label>Kodi Favourites</label>'
+               '<icon>DefaultFavourites.png</icon>'
+               '<path>plugin://plugin.video.kodihome/?action=kodi_favourites</path></node>')
+    if not os.path.exists(path):
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+
+
 def main():
+    try:
+        _install_favourites_node()
+    except Exception as exc:
+        xbmc.log('%s: Favourites node installation failed: %s' % (LOG_PREFIX, exc), xbmc.LOGWARNING)
     try:
         _install_video_back_keymap()
         _install_home_context_keymap()

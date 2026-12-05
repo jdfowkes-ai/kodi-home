@@ -72,6 +72,37 @@ def next_episode_path(path, season, episode):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(updated), parts.fragment))
 
 
+def umbrella_playback_path(item):
+    """Build Umbrella's supported minimal play_Item route from saved metadata.
+
+    Umbrella uses this same minimal form for its generated .strm library files,
+    so a captured transient stream URL is not required for replay.
+    """
+    metadata = item.get("metadata") or {}
+    ids = metadata.get("uniqueid") or item.get("uniqueid") or {}
+    media_type = str(item.get("media_type") or "")
+    if media_type not in ("movie", "episode"):
+        return ""
+    if not any(str(ids.get(key) or "").strip() for key in ("imdb", "tmdb", "tvdb")):
+        return ""
+    params = {
+        "action": "play_Item",
+        "title": item.get("title") or "",
+        "year": item.get("year") or "",
+        "imdb": ids.get("imdb") or "",
+        "tmdb": ids.get("tmdb") or "",
+        "tvdb": ids.get("tvdb") or "",
+    }
+    if media_type == "episode":
+        params.update({
+            "season": item.get("season") or 0,
+            "episode": item.get("episode") or 0,
+            "tvshowtitle": item.get("show_title") or "",
+            "premiered": metadata.get("premiered") or metadata.get("firstaired") or "",
+        })
+    return "plugin://plugin.video.umbrella/?" + urlencode(params)
+
+
 class PlaybackSession:
     """Count real forward playback and emit qualified durable checkpoints."""
 

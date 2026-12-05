@@ -2289,6 +2289,7 @@ def _continue_watching():
 
 
 def _play_local(params):
+    from resources.lib.kodihome import umbrella_playback_path
     key = params.get("key", "")
     is_next = params.get("next") == "1"
     rows = STORE.list_next_episodes() if is_next else STORE.list_local_progress()
@@ -2296,10 +2297,15 @@ def _play_local(params):
     if not row:
         _notify("This Continue Watching item is no longer available")
         return
-    path = str(row.get("file_path") or "")
+    path = str(row.get("file_path") or "") or umbrella_playback_path(row)
     if not path:
         _notify("The next episode is recorded but its source is unavailable")
+        if HANDLE >= 0:
+            xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
         return
+    if not row.get("file_path"):
+        xbmc.log("Kodi Home: using reconstructed Umbrella playback route for %s" % key,
+                 xbmc.LOGINFO)
     start = 0 if is_next or params.get("beginning") == "1" else int(float(row.get("position_seconds") or 0))
     if start:
         xbmcgui.Window(10000).setProperty("KodiHome.ResumeRequest", json.dumps({

@@ -174,6 +174,8 @@ class _PlaybackEngine:
             if seconds > 0:
                 self.player.seekTime(seconds)
                 self.last_position = seconds
+                xbmc.log("%s: applied local resume seek to %.1f seconds" %
+                         (LOG_PREFIX, seconds), xbmc.LOGINFO)
             home.clearProperty("KodiHome.ResumeRequest")
         except Exception as exc:
             home.clearProperty("KodiHome.ResumeRequest")

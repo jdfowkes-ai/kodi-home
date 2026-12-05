@@ -760,6 +760,9 @@ def apply_overlay(skin_root: Path) -> None:
             isinstance(entry, dict) and entry.get("path") in (
                 favourite_browser, "plugin://plugin.video.kodihome/?action=kodi_favourites"))]
         choices.insert(0, dict(favourite_entry))
+        choices.insert(0, {"name": "Kodi Favourites (all)",
+                           "path": "plugin://plugin.video.kodihome/?action=kodi_favourites",
+                           "icon": "DefaultFavourites.png", "link": "false", "node": "videos"})
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

@@ -2365,7 +2365,16 @@ def _refresh_watchlist_metadata():
 
 def _watchlist_items(bucket):
     for row in STORE.list_watchlist(bucket=bucket):
-        metadata = row.get("metadata") or {}
+        metadata = dict(row.get("metadata") or {})
+        dbid = int(row.get("kodi_db_id") or 0)
+        if dbid > 0:
+            try:
+                details = (_show_details(dbid) if row["media_type"] == "tvshow" else _movie_details(dbid)) or {}
+                for field in ("plot", "genre", "rating", "mpaa", "runtime", "studio", "art", "uniqueid"):
+                    if not metadata.get(field) and details.get(field):
+                        metadata[field] = details[field]
+            except Exception:
+                pass
         from resources.lib.kodihome.store import _release_date_value
         premiere = _release_date_value(row.get("release_date"))
         info = {
@@ -2380,25 +2389,32 @@ def _watchlist_items(bucket):
             "runtime": metadata.get("runtime") or 0,
             "studio": metadata.get("studio") or [],
         }
+        properties = {"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}
+        ids = metadata.get("uniqueid") or {}
+        for provider in ("tmdb", "imdb", "tvdb"):
+            if ids.get(provider):
+                properties[provider + "_id"] = str(ids[provider])
+        if dbid > 0:
+            info["dbid"] = dbid
         context = [("Remove from Watchlist", _url(action="remove_watchlist", key=row["item_key"]))]
         source_path = str(metadata.get("source_path") or "")
         if row["media_type"] == "tvshow" and int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="watchlist_show", key=row["item_key"])
-            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context, folder=True)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties=properties, context=context, folder=True)
         elif int(row.get("kodi_db_id") or 0) > 0:
             target = _url(action="play_library", media_type="movie", db_id=row["kodi_db_id"], start=0)
-            _video_item(row["title"], target, info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context)
+            _video_item(row["title"], target, info, art=metadata.get("art"), properties=properties, context=context)
         elif source_path.startswith("plugin://"):
             _video_item(
                 row["title"],
                 source_path,
                 info,
                 art=metadata.get("art"),
-                properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context,
+                properties=properties, context=context,
                 folder=row["media_type"] == "tvshow",
             )
         else:
-            _video_item(row["title"], "", info, art=metadata.get("art"), properties={"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}, context=context)
+            _video_item(row["title"], "", info, art=metadata.get("art"), properties=properties, context=context)
     _finish()
 
 

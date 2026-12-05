@@ -25,6 +25,9 @@ jobs:
           ref: 4199a3fb1f0f37e4803d94d5238361596298a715
           path: upstream/skin.arctic.fuse.3
 
+      - name: Install SVG conversion dependency
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
       - name: Apply the Kodi Home overlay
         run: python3 tools/apply_skin_overlay.py upstream/skin.arctic.fuse.3
 

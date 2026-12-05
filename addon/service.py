@@ -227,7 +227,11 @@ class _PlaybackEngine:
         if candidate is None:
             path = next_episode_path(item.get("file_path"), season, episode)
             candidate = dict(item, title="Next episode", episode=episode + 1,
-                             file_path=path, kodi_db_id=None)
+                             file_path=path, kodi_db_id=None,
+                             art={k: v for k, v in (item.get("art") or {}).items()
+                                  if k in ("tvshow.poster", "tvshow.fanart", "tvshow.clearlogo")},
+                             metadata={"series_key": item.get("show_title") or "",
+                                       "tvshowid": tvshow_id})
         candidate["item_key"] = stable_item_key(candidate)
         if candidate.get("item_key"):
             self.store.save_next_episode(candidate, item["item_key"], unavailable=not bool(candidate.get("file_path")))

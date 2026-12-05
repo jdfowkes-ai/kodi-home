@@ -591,16 +591,14 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     # Spotlight Up wraps to the last visible Home widget.
     import re
     rows = range(501, 511)
-    scope = "Window.IsActive(home) + [" + " | ".join("Control.IsVisible(%d)" % n for n in rows) + "]"
+    scope = "Window.IsActive(home) + [" + " | ".join("Control.IsEnabled(%d)" % n for n in rows) + "]"
     pattern = r'(<onup condition=")(!?Skin.HasSetting\(HomeSwitcher.Vertical\))(">)(.*?)(</onup>)'
     def spotlight_up(match):
         original = match.group(1) + match.group(2) + " + ![" + scope + "]" + match.group(3) + match.group(4) + match.group(5)
-        if match.group(4) != "300":
-            return original
         actions = []
         for n in rows:
-            condition = "Window.IsActive(home) + Control.IsVisible(%d)" % n
-            condition += "".join(" + !Control.IsVisible(%d)" % later for later in range(n + 1, 511))
+            condition = "Window.IsActive(home) + Control.IsEnabled(%d)" % n
+            condition += "".join(" + !Control.IsEnabled(%d)" % later for later in range(n + 1, 511))
             actions.append('<onup condition="' + condition + '">SetFocus(' + str(n) + ')</onup>')
         return original + "\n" + "\n".join(actions)
     source = re.sub(pattern, spotlight_up, source)
@@ -780,12 +778,12 @@ def apply_overlay(skin_root: Path) -> None:
     wrap_actions = []
     for last in range(501, 511):
         bottom = "Window.IsActive(home) + Control.HasFocus(%d)" % last
-        bottom += "".join(" + !Control.IsVisible(%d)" % n for n in range(last + 1, 511))
+        bottom += "".join(" + !Control.IsEnabled(%d)" % n for n in range(last + 1, 511))
         for app in range(501, last):
-            condition = bottom + " + Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % (app, app)
-            condition += "".join(" + ![Control.IsVisible(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, app))
+            condition = bottom + " + Control.IsEnabled(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)" % (app, app)
+            condition += "".join(" + ![Control.IsEnabled(%d) + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % (n, n) for n in range(501, app))
             wrap_actions.append('<ondown condition="' + condition + '">SetFocus(%d)</ondown>' % app)
-    widget_source = widget_source.replace(focus, focus + "".join(wrap_actions), 1)
+    widget_source = widget_source.replace(focus, focus + "".join(wrap_actions))
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 

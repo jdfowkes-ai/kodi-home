@@ -79,6 +79,23 @@ class PlaybackSessionTests(unittest.TestCase):
         self.assertIn("episode=5", value)
         self.assertEqual(playback.next_episode_path("plugin://x/?action=play&id=99", 2, 4), "")
 
+    def test_umbrella_fallback_route_uses_saved_episode_identity(self):
+        route = playback.umbrella_playback_path({
+            "media_type": "episode", "title": "Episode One", "show_title": "Example Show",
+            "year": 2026, "season": 38, "episode": 1,
+            "metadata": {"uniqueid": {"tmdb": "456", "imdb": "tt123"}},
+        })
+        self.assertTrue(route.startswith("plugin://plugin.video.umbrella/?action=play_Item"))
+        self.assertIn("tmdb=456", route)
+        self.assertIn("season=38", route)
+        self.assertIn("episode=1", route)
+        self.assertIn("tvshowtitle=Example+Show", route)
+
+    def test_umbrella_fallback_requires_a_stable_provider_id(self):
+        self.assertEqual(playback.umbrella_playback_path({
+            "media_type": "movie", "title": "No Identity", "metadata": {},
+        }), "")
+
 
 if __name__ == "__main__":
     unittest.main()

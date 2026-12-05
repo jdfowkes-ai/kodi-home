@@ -189,6 +189,8 @@ class _PlaybackEngine:
             if event["completed"] and event["item"].get("media_type") == "episode":
                 self._queue_next(event["item"])
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
+            if not self.player.isPlayingVideo():
+                xbmc.executebuiltin("Container.Refresh")
         except Exception as exc:
             xbmc.log("%s: playback checkpoint failed: %s" % (LOG_PREFIX, exc), xbmc.LOGERROR)
 

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.99"
+CUSTOM_ADDON_VERSION = "0.5.100"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -595,12 +595,8 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     scope = "Window.IsActive(home) + [" + " | ".join(row_available(n) for n in rows) + "]"
     pattern = r'(<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">SetProperty\(Bumper.Direction,Up,Home\)</onup>\s*<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">ActivateWindow\(1180\)</onup>\s*<onup condition="!Skin.HasSetting\(HomeSwitcher.Vertical\)">300</onup>)'
     def spotlight_up(match):
-        original = match.group(0).replace('condition="', 'condition="![' + scope + '] + ')
-        actions = []
-        for n in rows:
-            condition = "Window.IsActive(home) + " + row_available(n)
-            condition += "".join(" + !" + row_available(later) for later in range(n + 1, 511))
-            actions.append('<onup condition="' + condition + '">' + str(n) + '</onup>')
+        original = match.group(0).replace('condition="', 'condition="!Window.IsActive(home) + ')
+        actions = ['<onup condition="Window.IsActive(home)">RunScript(special://home/addons/plugin.video.kodihome/service.py,spotlight_up)</onup>']
         return "\n".join(actions) + "\n" + original
     start = source.index('<include name="Hub_Spotlight">')
     end = source.index('<variable name="Hub_Action_Down">', start)
@@ -761,22 +757,20 @@ def apply_overlay(skin_root: Path) -> None:
     # Expose Kodi's existing favourites listing in the root shortcut picker.
     shortcut_config = skin_root / "shortcuts/skinvariables-shortcut-config.json"
     config = json.loads(shortcut_config.read_text(encoding="utf-8"))
-    favourite_browser = "plugin://plugin.video.kodihome/?action=kodi_favourites_browse"
-    favourite_entry = {"name": "Kodi Favourites", "path": favourite_browser,
-                       "icon": "DefaultFolder.png",
-                       "link": "false", "node": "videos"}
-    # Every shortcut grouping may be used as a browser entry point.
-    # Preserve upstream choices and remove only our own previous entries.
+    # The native video node already exposes Favourites in the video picker.
+    # Keep a single direct entry at the shortcut root, not in every subgroup.
+    favourite_paths = (
+        "plugin://plugin.video.kodihome/?action=kodi_favourites",
+        "plugin://plugin.video.kodihome/?action=kodi_favourites_browse",
+    )
     for grouping, choices in config.items():
         if not grouping.startswith("grouping://shortcuts/") or not isinstance(choices, list):
             continue
         choices[:] = [entry for entry in choices if not (
-            isinstance(entry, dict) and entry.get("path") in (
-                favourite_browser, "plugin://plugin.video.kodihome/?action=kodi_favourites"))]
-        choices.insert(0, dict(favourite_entry))
-        choices.insert(0, {"name": "Kodi Favourites (all)",
-                           "path": "plugin://plugin.video.kodihome/?action=kodi_favourites",
-                           "icon": "DefaultFavourites.png", "link": "false", "node": "videos"})
+            isinstance(entry, dict) and entry.get("path") in favourite_paths)]
+    config["grouping://shortcuts/"].insert(0, {
+        "name": "Kodi Favourites", "path": favourite_paths[0],
+        "icon": "DefaultFavourites.png", "link": "false", "node": "videos"})
     shortcut_config.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
 
     # Standard rows are generated directly, not through Hub_Combined_Widget.

@@ -95,8 +95,14 @@ def build(site_dir, skin_source):
     dependency_source = PROJECT_ROOT / "upstream" / "script.skinvariables"
     dependency_xml = dependency_source / "addon.xml"
     _, dependency_id, dependency_version = addon_metadata(dependency_xml)
-    if (dependency_id, dependency_version) != ("script.skinvariables", "2.2.14"):
-        raise RuntimeError("Unexpected Skin Variables dependency")
+    required_skinvariables = next((node.attrib.get("version", "")
+                                   for node in skin_xml.findall("./requires/import")
+                                   if node.attrib.get("addon") == "script.skinvariables"), "")
+    if dependency_id != "script.skinvariables" or dependency_version != required_skinvariables:
+        raise RuntimeError(
+            "Skin Variables package %s %s does not match skin requirement %s" %
+            (dependency_id, dependency_version, required_skinvariables or "<missing>")
+        )
     package_addon(dependency_source, site_dir / dependency_id / (dependency_id + "-" + dependency_version + ".zip"), dependency_id)
 
     addons = ET.Element("addons")

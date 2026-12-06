@@ -78,6 +78,28 @@ jobs:
           ref: 7d0ce4471bd12fcfa6af2223ed59a68e8ed74ec7
           path: piers-source/upstream/script.skinvariables
 
+      - name: Fetch pinned Piers repository dependencies
+        working-directory: piers-source
+        run: |
+          mkdir -p upstream/repository-dependencies upstream/dependency-zips
+          fetch_dependency() {
+            addon_id="$1"
+            addon_version="$2"
+            expected_sha256="$3"
+            repository_section="$4"
+            archive="upstream/dependency-zips/${addon_id}-${addon_version}.zip"
+            url="https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/${repository_section}/zips/${addon_id}/${addon_id}-${addon_version}.zip"
+            curl --fail --location --retry 3 --output "$archive" "$url"
+            echo "${expected_sha256}  ${archive}" | sha256sum --check --strict
+            unzip -q "$archive" -d upstream/repository-dependencies
+          }
+          fetch_dependency script.module.jurialmunkey 0.2.39 d11c9a66ed036334ae1329d42c9937ea4257682313339d207606c6473bafc72f omega
+          fetch_dependency script.module.infotagger 0.1.0 82bf72ad2e8184e4a560135d7fa2ea1f37d95a0a7524100554da527f816ca876 omega
+          fetch_dependency script.texturemaker 0.2.11 051bca651c467901b12fcae56ca430402427149d801fa7a7cfd1254d386a738b omega
+          fetch_dependency plugin.video.themoviedb.helper 6.22.7 737ff93f36ff87d1ff3b53e28d648ef1d5adb038d66e70212cc65e0962d8251b omega
+          fetch_dependency resource.font.inter.unicode 0.0.2 2396a81ad310446a13e1a49a9f85f53d95bd0bb3666fedb7f13ae65bc9e20bd8 repo
+          fetch_dependency resource.images.arctic.splash 1.1.4 bcdea66e006b1247e0ba8d73147782e02d27725b016a490d845c29cd6431e12c repo
+
       - name: Build isolated Piers repository folder
         working-directory: piers-source
         env:

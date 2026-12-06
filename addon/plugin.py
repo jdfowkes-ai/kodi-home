@@ -116,6 +116,26 @@ STORE = LocalStore(ADDON)
 _LOCAL_PROGRESS_CACHE = None
 
 
+def _ensure_background_service():
+    """Recover when Kodi has not launched the add-on service extension."""
+    home = xbmcgui.Window(10000)
+    now = time.time()
+    try:
+        heartbeat = float(home.getProperty("KodiHome.DiagnosticHeartbeat") or 0)
+        launch = float(home.getProperty("KodiHome.ServiceLaunch") or 0)
+    except ValueError:
+        heartbeat, launch = 0, 0
+    if now - heartbeat < 5 or now - launch < 15:
+        return
+    home.setProperty("KodiHome.ServiceLaunch", str(now))
+    service_path = os.path.join(ADDON.getAddonInfo("path"), "service.py")
+    xbmc.log("Kodi Home: background service heartbeat missing; starting fallback", xbmc.LOGWARNING)
+    xbmc.executebuiltin('RunScript("%s")' % service_path.replace('"', '\\"'))
+
+
+_ensure_background_service()
+
+
 
 
 def _kodi_favourites_browse():

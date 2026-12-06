@@ -2,7 +2,7 @@
 <!-- Pre-widget-reset recovery release 0.5.66. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
-       version="0.5.135"
+       version="0.5.136"
        provider-name="jdfowkes-ai">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
@@ -10,7 +10,7 @@
     <extension point="xbmc.python.pluginsource" library="plugin.py">
         <provides>video</provides>
     </extension>
-    <extension point="xbmc.service" library="service.py" start="startup" />
+    <extension point="xbmc.service" library="service.py" />
     <extension point="kodi.context.item">
         <menu id="kodi.core.main">
             <item library="context_item.py" args="add_watchlist">

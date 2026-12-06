@@ -3131,6 +3131,13 @@ def _remove(action, params):
 def main():
     query = parse_qs(urlparse(sys.argv[2]).query if len(sys.argv) > 2 else "")
     params = {key: values[0] for key, values in query.items() if values}
+    raw_query = sys.argv[2].lstrip("?") if len(sys.argv) > 2 else ""
+    raw_prefix = "action=progress_widget_raw&path="
+    if raw_query.startswith(raw_prefix):
+        # The source URL is deliberately the final parameter; preserve its
+        # percent escapes and nested query rather than parsing them as ours.
+        source = raw_query[len(raw_prefix):]
+        params = {"action": "progress_widget", "path": source}
     action = params.get("action", "root")
 
     # Compatibility for widgets created by the older local-list routes.

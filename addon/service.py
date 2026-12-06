@@ -80,6 +80,22 @@ class _PlaybackEngine:
                 if self.session is not None:
                     self.finish(False)
                 return
+            if self.session is not None and not self.start_pending:
+                # Once identified, sample the active player directly. Stream
+                # metadata can lose episode coordinates after resolution.
+                try:
+                    position = float(self.player.getTime())
+                    duration = float(self.player.getTotalTime())
+                    if duration <= 0:
+                        return
+                    speed = 0 if xbmc.getCondVisibility("Player.Paused") else 1
+                    self.last_position, self.last_duration = position, duration
+                    event = self.session.sample(position, duration, speed)
+                    if event:
+                        self._save(event)
+                except Exception as exc:
+                    xbmc.log("%s: active playback sample failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
+                return
             snapshot = self._snapshot()
             if not snapshot:
                 return

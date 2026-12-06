@@ -831,6 +831,10 @@ def apply_overlay(skin_root: Path) -> None:
         raise RuntimeError("Unexpected widget path generator")
     source = source.replace(marker, marker + '''
         <rule>
+            <condition>{item_path}&lt;&lt;plugin://plugin.video.umbrella/</condition>
+            <value>plugin://plugin.video.kodihome/?action=progress_widget_raw&amp;amp;path={item_path}</value>
+        </rule>
+        <rule>
             <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=app_group</condition>
             <value>{item_path}$INFO[Window(Home).Property(KodiHome.LauncherRevision.{widget_id}),&amp;amp;revision=,]</value>
         </rule>''', 1)

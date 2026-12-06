@@ -1,18 +1,8 @@
 name: Publish Kodi Home add-on repository
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-    paths:
-      - "addon/**"
-      - "scripts/normalize_app_logos.py"
-      - "browse-series/**"
-      - "skin/**"
-      - "tools/apply_skin_overlay.py"
-      - "tools/build_kodi_repository.py"
-      - ".github/workflows/publish-kodi-repository.yml"
+    branches: [main]
 
 permissions:
   contents: read

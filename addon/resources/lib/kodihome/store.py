@@ -424,6 +424,23 @@ class LocalStore:
             today_value = date.today()
         query = "SELECT * FROM watchlist_items ORDER BY added_at DESC"
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            canonical = []
+            for raw in connection.execute("SELECT * FROM watchlist_items ORDER BY added_at, item_key").fetchall():
+                item = _watchlist_row(raw)
+                match = next((row for row in canonical if _watchlist_match(row, item)), None)
+                if match is None:
+                    canonical.append(item)
+                    continue
+                metadata = dict(item.get("metadata") or {}, **(match.get("metadata") or {}))
+                for field in ("kodi_db_id", "year", "release_date"):
+                    match[field] = match.get(field) or item.get(field)
+                match["metadata"] = metadata
+                connection.execute("""UPDATE watchlist_items SET kodi_db_id=?, year=?,
+                    release_date=?, metadata_json=? WHERE item_key=?""",
+                    (match.get("kodi_db_id"), match.get("year"), match.get("release_date"),
+                     json.dumps(metadata, sort_keys=True), match["item_key"]))
+                connection.execute("DELETE FROM watchlist_items WHERE item_key=?", (item["item_key"],))
             rows = connection.execute(query).fetchall()
         result = []
         for row in rows:

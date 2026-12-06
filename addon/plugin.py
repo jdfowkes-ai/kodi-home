@@ -1971,7 +1971,7 @@ def _app_filtered_feed(params):
             key: row[key] for key in (
                 "title", "year", "genre", "rating", "runtime", "season",
                 "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
-            ) if row.get(key) not in (None, "", [], 0)
+            ) if row.get(key) not in (None, "", [])
         }
         ratings = row.get("ratings") or {}
         imdb = ratings.get("imdb") or {}

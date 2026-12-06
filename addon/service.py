@@ -496,6 +496,7 @@ def main():
     spotlight_store = LocalStore(ADDON)
     playback_engine = _PlaybackEngine(spotlight_store)
     progress_slot_revision = None
+    progress_identity_index = {}
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
@@ -509,7 +510,20 @@ def main():
         try:
             revision = home.getProperty("KodiHome.PlaybackRevision")
             if revision != progress_slot_revision:
-                rows = spotlight_store.list_widget_playback()[:64]
+                all_rows = spotlight_store.list_widget_playback()
+                progress_identity_index = {}
+                for entry in all_rows:
+                    kind = entry.get("media_type")
+                    title = str(entry.get("title") or "").strip().casefold()
+                    show = str(entry.get("show_title") or "").strip().casefold()
+                    if kind == "episode" and show:
+                        key = ("episode", show, str(entry.get("season")), str(entry.get("episode")))
+                        progress_identity_index.setdefault(key, entry)
+                        if entry.get("state") == "in_progress":
+                            progress_identity_index.setdefault(("tvshow", show), entry)
+                    elif kind == "movie" and title:
+                        progress_identity_index.setdefault(("movie", title, str(entry.get("year") or "")), entry)
+                rows = all_rows[:64]
                 for index in range(64):
                     prefix = "KodiHome.ProgressSlot.%d." % index
                     row = rows[index] if index < len(rows) else {}
@@ -540,6 +554,25 @@ def main():
                         prefix_at = "Container(%d).ListItemAbsolute(%d)." % (control, index)
                         title_at = xbmc.getInfoLabel(prefix_at + "Title")
                         key_at = "KodiHome.IdentityProbe.%d.%d" % (control, index)
+                        match_at = None
+                        if title_at:
+                            kind_at = xbmc.getInfoLabel(prefix_at + "DBType")
+                            title_key = title_at.strip().casefold()
+                            show_key = xbmc.getInfoLabel(prefix_at + "TVShowTitle").strip().casefold()
+                            if kind_at == "episode":
+                                identity = ("episode", show_key, xbmc.getInfoLabel(prefix_at + "Season"), xbmc.getInfoLabel(prefix_at + "Episode"))
+                            elif kind_at == "tvshow":
+                                identity = ("tvshow", title_key)
+                            else:
+                                identity = (kind_at, title_key, xbmc.getInfoLabel(prefix_at + "Year"))
+                            match_at = progress_identity_index.get(identity)
+                        match_property = "KodiHome.IdentityMatch.%d.%d" % (control, index)
+                        if match_at:
+                            duration_at = float(match_at.get("duration_seconds") or 0)
+                            position_at = float(match_at.get("position_seconds") or 0)
+                            home.setProperty(match_property, json.dumps({"state": match_at.get("state"), "percent": min(100, max(0, int(position_at * 100 / duration_at))) if duration_at else 0}))
+                        else:
+                            home.clearProperty(match_property)
                         if title_at:
                             home.setProperty(key_at, json.dumps({
                                 "title": title_at,

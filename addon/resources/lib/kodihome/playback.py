@@ -84,6 +84,14 @@ def safe_playback_path(*values):
     return ""
 
 
+def safe_saved_replay_path(value):
+    """Reject metadata-provider plugin routes while preserving real sources."""
+    path = safe_playback_path(value)
+    if path.startswith("plugin://") and not path.startswith("plugin://plugin.video.umbrella/"):
+        return ""
+    return path
+
+
 def next_episode_path(path, season, episode):
     """Derive a next-episode plugin URL only when explicit query fields exist."""
     path = str(path or "")

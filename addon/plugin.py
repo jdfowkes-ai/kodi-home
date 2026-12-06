@@ -2358,44 +2358,58 @@ def _continue_watching():
 
 
 def _refresh_umbrella_episode(row):
-    """Resolve one exact Umbrella episode so stale next-item metadata is replaced."""
+    """Resolve one exact episode so stale next-item metadata is replaced."""
     if row.get("media_type") != "episode":
         return row
     metadata = row.get("metadata") or {}
     ids = metadata.get("uniqueid") or {}
     if not any(str(ids.get(key) or "").strip() for key in ("imdb", "tmdb", "tvdb")):
         return row
-    directory = "plugin://plugin.video.umbrella/?" + urlencode({
+    lookups = [("Umbrella", "plugin://plugin.video.umbrella/?" + urlencode({
         "action": "episodes", "tvshowtitle": row.get("show_title") or "",
         "year": row.get("year") or "", "imdb": ids.get("imdb") or "",
         "tmdb": ids.get("tmdb") or "", "tvdb": ids.get("tvdb") or "",
-        "season": row.get("season") or 0, "episode": row.get("episode") or 0,
-    })
-    try:
-        files = _rpc("Files.GetDirectory", {"directory": directory, "media": "video",
-            "properties": ["title", "showtitle", "season", "episode", "year",
-                           "plot", "art", "uniqueid"]}).get("files", [])
-        exact = next((entry for entry in files
-                      if int(entry.get("season") or -1) == int(row.get("season") or -2)
-                      and int(entry.get("episode") or -1) == int(row.get("episode") or -2)), None)
-        if not exact:
-            return row
-        enriched = dict(row)
-        enriched.update({"title": exact.get("title") or row.get("title") or "",
-                         "show_title": exact.get("showtitle") or row.get("show_title") or "",
-                         "year": exact.get("year") or row.get("year"),
-                         "season": exact.get("season"), "episode": exact.get("episode"),
-                         "file_path": exact.get("file") or row.get("file_path") or "",
-                         "art": exact.get("art") or row.get("art") or {}})
-        enriched_metadata = dict(metadata)
-        enriched_metadata.update({"plot": exact.get("plot") or metadata.get("plot") or "",
-                                  "uniqueid": exact.get("uniqueid") or ids})
-        enriched["metadata"] = enriched_metadata
-        STORE.refresh_playback_metadata(enriched)
-        return enriched
-    except Exception as exc:
-        xbmc.log("Kodi Home: exact Umbrella episode metadata failed: %s" % exc, xbmc.LOGDEBUG)
-        return row
+        "season": row.get("season") or 0,
+    }))]
+    if str(ids.get("tmdb") or "").isdigit():
+        lookups.append(("TMDb Helper", "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+            "info": "episodes", "tmdb_type": "tv", "tmdb_id": ids["tmdb"],
+            "season": row.get("season") or 0, "widget": "true",
+        })))
+    properties = ["title", "showtitle", "season", "episode", "year",
+                  "plot", "art", "uniqueid"]
+    for provider, directory in lookups:
+        try:
+            files = _rpc("Files.GetDirectory", {
+                "directory": directory, "properties": properties,
+            }).get("files", [])
+            exact = next((entry for entry in files
+                          if int(entry.get("season") or -1) == int(row.get("season") or -2)
+                          and int(entry.get("episode") or -1) == int(row.get("episode") or -2)), None)
+            if not exact:
+                xbmc.log("Kodi Home: %s returned no exact S%02dE%02d metadata" %
+                         (provider, int(row.get("season") or 0), int(row.get("episode") or 0)),
+                         xbmc.LOGDEBUG)
+                continue
+            enriched = dict(row)
+            enriched.update({"title": exact.get("title") or row.get("title") or "",
+                             "show_title": exact.get("showtitle") or row.get("show_title") or "",
+                             "year": exact.get("year") or row.get("year"),
+                             "season": exact.get("season"), "episode": exact.get("episode"),
+                             "file_path": exact.get("file") or row.get("file_path") or "",
+                             "art": exact.get("art") or row.get("art") or {}})
+            enriched_metadata = dict(metadata)
+            enriched_metadata.update({"plot": exact.get("plot") or metadata.get("plot") or "",
+                                      "uniqueid": exact.get("uniqueid") or ids})
+            enriched["metadata"] = enriched_metadata
+            STORE.refresh_playback_metadata(enriched)
+            xbmc.log("Kodi Home: refreshed exact episode metadata from %s" % provider,
+                     xbmc.LOGINFO)
+            return enriched
+        except Exception as exc:
+            xbmc.log("Kodi Home: exact %s episode metadata failed: %s" % (provider, exc),
+                     xbmc.LOGDEBUG)
+    return row
 
 
 def _play_local(params):

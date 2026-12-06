@@ -771,7 +771,10 @@ class LocalStore:
     def list_next_episodes(self):
         with self._connection() as connection:
             rows = connection.execute("""
-                SELECT n.* FROM next_episode_items n
+                SELECT n.*, 'episode' AS media_type, p.metadata_json AS source_metadata_json,
+                       p.art_json AS source_art_json
+                FROM next_episode_items n
+                LEFT JOIN playback_progress p ON p.item_key=n.source_item_key
                 WHERE NOT EXISTS (SELECT 1 FROM playback_progress p
                                   WHERE p.item_key=n.item_key)
                 AND NOT EXISTS (SELECT 1 FROM hidden_continue_watching h

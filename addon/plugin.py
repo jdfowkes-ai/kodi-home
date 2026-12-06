@@ -2275,6 +2275,8 @@ def _decode_row(row):
 
 def _continue_item(row, next_episode=False):
     row = _decode_row(row)
+    if next_episode:
+        row = _prepare_next_episode(row)
     position = float(row.get("position_seconds") or 0)
     duration = float(row.get("duration_seconds") or 0)
     percent = int(min(100, max(0, round(position * 100 / duration)))) if duration else 0
@@ -2296,6 +2298,10 @@ def _continue_item(row, next_episode=False):
             "year": row.get("year") or 0, "tvshowtitle": row.get("show_title") or "",
             "season": row.get("season") or 0, "episode": row.get("episode") or 0,
             "plot": (row.get("metadata") or {}).get("plot") or ""}
+    for source, target_field in (("runtime", "duration"), ("rating", "rating"), ("mpaa", "mpaa"), ("premiered", "premiered")):
+        value = (row.get("metadata") or {}).get(source)
+        if value:
+            info[target_field] = value
     target = _url(action="play_local", key=row["item_key"], next="1" if next_episode else "0")
     _video_item(title, target, info, art=row.get("art"), context=context,
                 properties=properties, resume={"position": position, "total": duration})
@@ -2357,7 +2363,27 @@ def _continue_watching():
     _finish("videos")
 
 
-def _refresh_umbrella_episode(row):
+def _prepare_next_episode(row):
+    row = dict(row, media_type="episode")
+    metadata = dict(row.get("metadata") or {})
+    try:
+        source = json.loads(row.get("source_metadata_json") or "{}")
+        source_art = json.loads(row.get("source_art_json") or "{}")
+    except (ValueError, TypeError):
+        source, source_art = {}, {}
+    metadata["uniqueid"] = metadata.get("uniqueid") or source.get("uniqueid") or {}
+    row["metadata"] = metadata
+    art = dict(row.get("art") or {})
+    for key in ("poster", "fanart", "clearlogo"):
+        if not art.get(key):
+            art[key] = art.get("tvshow." + key) or source_art.get("tvshow." + key) or source_art.get(key) or ""
+    row["art"] = art
+    if row.get("title") == "Next episode" or not metadata.get("plot") or not art.get("thumb"):
+        row = _refresh_umbrella_episode(row, next_episode=True)
+    return row
+
+
+def _refresh_umbrella_episode(row, next_episode=False):
     """Resolve one exact episode so stale next-item metadata is replaced."""
     if row.get("media_type") != "episode":
         return row
@@ -2377,7 +2403,7 @@ def _refresh_umbrella_episode(row):
             "season": row.get("season") or 0, "widget": "true",
         })))
     properties = ["title", "showtitle", "season", "episode", "year",
-                  "plot", "art", "uniqueid"]
+                  "plot", "art", "uniqueid", "runtime", "rating", "mpaa", "premiered"]
     for provider, directory in lookups:
         try:
             files = _rpc("Files.GetDirectory", {
@@ -2403,7 +2429,13 @@ def _refresh_umbrella_episode(row):
             enriched_metadata.update({"plot": exact.get("plot") or metadata.get("plot") or "",
                                       "uniqueid": ids})
             enriched["metadata"] = enriched_metadata
-            STORE.refresh_playback_metadata(enriched)
+            for field in ("runtime", "rating", "mpaa", "premiered"):
+                if exact.get(field):
+                    enriched_metadata[field] = exact[field]
+            if next_episode:
+                STORE.save_next_episode(enriched, row["source_item_key"], unavailable=bool(row.get("unavailable")))
+            else:
+                STORE.refresh_playback_metadata(enriched)
             xbmc.log("Kodi Home: refreshed exact episode metadata from %s" % provider,
                      xbmc.LOGINFO)
             return enriched
@@ -2422,7 +2454,9 @@ def _play_local(params):
     if not row:
         _notify("This Continue Watching item is no longer available")
         return
-    if not is_next:
+    if is_next:
+        row = _prepare_next_episode(row)
+    else:
         row = _refresh_umbrella_episode(row)
     from resources.lib.kodihome import safe_saved_replay_path
     stored = safe_saved_replay_path(row.get("file_path"))

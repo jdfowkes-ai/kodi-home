@@ -604,7 +604,7 @@ def main():
         # Refresh only enriched video widgets, once per playback revision, at rest.
         if (xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119) and not xbmc.Player().isPlaying():
             revision = home.getProperty("KodiHome.PlaybackRevision")
-            for widget in range(501, 511):
+            for widget in (301, *range(501, 511)):
                 key = "KodiHome.ProgressWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
                 enriched = ("plugin://plugin.video.kodihome/" in path and

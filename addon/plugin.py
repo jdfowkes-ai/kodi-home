@@ -3139,6 +3139,7 @@ def main():
         # The source URL is deliberately the final parameter; preserve its
         # percent escapes and nested query rather than parsing them as ours.
         source = raw_query[len(raw_prefix):]
+        source = re.sub(r"(?:&(?:khprogress|khrefresh|revision)=[0-9]+)+$", "", source)
         params = {"action": "progress_widget", "path": source}
     action = params.get("action", "root")
 

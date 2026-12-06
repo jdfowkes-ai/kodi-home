@@ -548,6 +548,16 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         raise RuntimeError("Unexpected widget content controls")
     source = source.replace(content_end,
         '$PARAM[content]$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.$PARAM[id]),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.$PARAM[id]),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.$PARAM[id]),&amp;khrefresh=,]</content>')
+    # Spotlight uses a separate dynamic content include (control 301).
+    list_start = source.index('<include name="Hub_Spotlight_List">')
+    list_end = source.index('</definition>', list_start)
+    list_block = source[list_start:list_end]
+    original_content = '<param name="content">$PARAM[content]</param>'
+    if list_block.count(original_content) != 1:
+        raise RuntimeError("Unexpected Spotlight content binding")
+    list_block = list_block.replace(original_content,
+        '<param name="content">$PARAM[content]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.301),&amp;khprogress=,]</param>')
+    source = source[:list_start] + list_block + source[list_end:]
     # Metadata targeting is not equivalent to actual Spotlight focus.
     spotlight_start = source.index('<include name="Hub_Spotlight">')
     spotlight_end = source.index('<variable name="Hub_Action_Down">', spotlight_start)

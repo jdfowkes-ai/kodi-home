@@ -737,7 +737,17 @@ def apply_local_progress_indicators(skin_root: Path) -> None:
         episode = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,episode) + " + eq("Show", "TVShowTitle") + " + " + eq("Season", "Season") + " + " + eq("Episode", "Episode") + "]"
         match = "[" + movie + " | " + episode + "]"
         matches.append(match)
-        active.append("[" + match + " + String.IsEqual(" + prop + "State),in_progress)]")
+        series = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,tvshow) + !String.IsEmpty(" + prop + "Show)) + " + eq("Show", "Title") + "]"
+        # Rows arrive newest first. Only the newest in-progress episode
+        # supplies the series poster ring; never mark an entire series watched.
+        series_active = "[" + series + " + String.IsEqual(" + prop + "State),in_progress)]"
+        earlier = []
+        for previous in range(index):
+            p = "Window(Home).Property(KodiHome.ProgressSlot.%d." % previous
+            earlier.append("[String.IsEqual(" + p + "Type),episode) + String.IsEqual(" + p + "State),in_progress) + String.IsEqual(" + item + ".Title," + p + "Show))]")
+        if earlier:
+            series_active = "[" + series_active + " + ![" + " | ".join(earlier) + "]]"
+        active.append("[[" + match + " + String.IsEqual(" + prop + "State),in_progress)] | " + series_active + "]")
         completed.append("[" + match + " + String.IsEqual(" + prop + "State),completed)]")
     # Expressions are parameter-expanded in the existing indicator include.
     import re

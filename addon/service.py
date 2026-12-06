@@ -41,6 +41,9 @@ class _PlaybackPlayer(xbmc.Player):
     def onPlayBackStarted(self):
         self.engine.request_start()
 
+    def onPlayBackSeek(self, time, seekOffset):
+        self.engine.capture_seek(time)
+
     def onPlayBackStopped(self):
         self.engine.finish(False)
 
@@ -89,6 +92,11 @@ class _PlaybackEngine:
             event = self.session.sample(position, duration, speed)
             if event:
                 self._save(event)
+
+    def capture_seek(self, milliseconds):
+        with self.lock:
+            if self.session is not None and self.last_duration > 0:
+                self.last_position = max(0.0, min(float(milliseconds) / 1000.0, self.last_duration))
 
     def finish(self, ended):
         with self.lock:
@@ -207,6 +215,7 @@ class _PlaybackEngine:
             self.store.save_playback(event["item"], event["position"], event["duration"], event["completed"])
             if event["completed"] and event["item"].get("media_type") == "episode":
                 self._queue_next(event["item"])
+            xbmc.log("%s: saved checkpoint %.1f / %.1f completed=%s" % (LOG_PREFIX, event['position'], event['duration'], event['completed']), xbmc.LOGINFO)
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
             # Do not refresh an arbitrary active container during playback teardown.
             # The revision property remains available to widget consumers.

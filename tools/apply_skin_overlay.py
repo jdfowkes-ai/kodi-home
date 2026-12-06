@@ -88,14 +88,10 @@ def apply_app_tile_overlay(skin_root: Path) -> None:
         raise RuntimeError("Could not locate the expected Arctic Fuse square tile include")
 
     block = source[start:end]
-    group_open = '        <control type="group">'
-    if block.count(group_open) < 1 or "KodiHome.AppTile" in block:
-        raise RuntimeError("Arctic Fuse square tile include has an unexpected structure")
-    block = block.replace(
-        group_open,
-        group_open + '\n            <visible>!String.IsEqual(ListItem.Property(KodiHome.AppTile),true)</visible>',
-        1,
-    )
+    native = '        <include content="View_Media_Artwork">'
+    if block.count(native) != 1 or "KodiHome.AppTile" in block:
+        raise RuntimeError("Unexpected Piers square artwork include")
+    block = block.replace(native, native[:-1] + ' condition="!String.IsEqual(ListItem.Property(KodiHome.AppTile),true)">', 1)
 
     tile = """        <control type="group">
             <visible>String.IsEqual(ListItem.Property(KodiHome.AppTile),true)</visible>
@@ -127,6 +123,9 @@ def apply_app_tile_overlay(skin_root: Path) -> None:
             </control>
         </control>
 """
+    # Use the upstream frame so the custom artwork retains Piers positioning.
+    tile = tile.replace('        <control type="group">', '        <include content="View_Media_Frame" condition="String.IsEqual(ListItem.Property(KodiHome.AppTile),true)">\n            <param name="width">612</param>\n            <control type="group">', 1)
+    tile = tile.rstrip() + "\n        </include>\n"
     closing = '    </include>'
     close_at = block.rfind(closing)
     if close_at < 0:

@@ -106,18 +106,6 @@ class _PlaybackEngine:
                 return
             item, position, duration, speed = snapshot
             if self.session is None or self.start_pending:
-                # Wait for the decoder clock to advance before seeking a stream.
-                # AVStarted alone does not guarantee that frames are flowing.
-                raw_resume = xbmcgui.Window(10000).getProperty("KodiHome.ResumeRequest")
-                if raw_resume:
-                    try:
-                        request = json.loads(raw_resume)
-                        if (float(request.get("expires") or 0) >= time.time()
-                                and float(request.get("seconds") or 0) > 0
-                                and position < 5.0 and duration > 5.0):
-                            return
-                    except (TypeError, ValueError):
-                        pass
                 checkpoint_on_stop = self._apply_requested_resume(item)
                 self.session = self.PlaybackSession(item, qualified=checkpoint_on_stop)
                 self.start_pending = False

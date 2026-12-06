@@ -57,9 +57,14 @@ def main():
             "plot": _call(tag, "getPlot", ""),
             "genre": _call(tag, "getGenres", []),
         }
-        unique_id = _call(tag, "getUniqueID", "")
-        if unique_id:
-            metadata["uniqueid"] = unique_id
+        metadata["uniqueid"] = {}
+        for provider in ("tmdb", "imdb", "tvdb"):
+            try:
+                value = tag.getUniqueID(provider) or selected.getProperty(provider + "_id")
+                if value:
+                    metadata["uniqueid"][provider] = str(value)
+            except Exception:
+                pass
         LocalStore(xbmcaddon.Addon("plugin.video.kodihome")).add_watchlist_item({
             "item_key": item_key,
             "media_type": media_type,

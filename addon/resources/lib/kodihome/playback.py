@@ -9,6 +9,40 @@ CHECKPOINT_SECONDS = 30.0
 COMPLETE_RATIO = 0.90
 
 
+def reconcile_requested_item(item, request):
+    """Apply a trusted Kodi Home launch identity to incomplete player metadata."""
+    result = dict(item or {})
+    identity = (request or {}).get("identity") or {}
+    key = str((request or {}).get("key") or "")
+    media_type = str(identity.get("media_type") or "").lower()
+    if not key or media_type not in ("movie", "episode"):
+        return result
+    def norm(value):
+        return " ".join(str(value or "").casefold().split())
+    if media_type == "episode":
+        season, episode = _integer(identity.get("season")), _integer(identity.get("episode"))
+        if season is None or episode is None or season < 0 or episode < 0:
+            return result
+        requested_show, player_show = norm(identity.get("show_title")), norm(result.get("show_title"))
+        if not requested_show or (player_show and player_show != requested_show):
+            return result
+        fields = ("title", "show_title", "year", "season", "episode", "kodi_db_id")
+    else:
+        requested_title, player_title = norm(identity.get("title")), norm(result.get("title"))
+        if not requested_title or (player_title and player_title != requested_title):
+            return result
+        fields = ("title", "year", "kodi_db_id")
+    result["media_type"] = media_type
+    for field in fields:
+        if identity.get(field) not in (None, ""):
+            result[field] = identity[field]
+    for field in ("art", "metadata", "uniqueid"):
+        if identity.get(field):
+            result[field] = identity[field]
+    result["item_key"] = key
+    return result
+
+
 def stable_item_key(item):
     """Return a stable movie or episode key without depending on Umbrella history."""
     media_type = str(item.get("media_type") or "").lower()

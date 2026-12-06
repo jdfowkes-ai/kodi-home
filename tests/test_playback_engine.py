@@ -96,6 +96,26 @@ class PlaybackSessionTests(unittest.TestCase):
             "media_type": "movie", "title": "No Identity", "metadata": {},
         }), "")
 
+    def test_resume_identity_repairs_invalid_player_episode_before_validation(self):
+        item = {"media_type": "episode", "show_title": "The Simpsons",
+                "title": "Stale title", "season": -1, "episode": -1}
+        request = {"key": "episode:tmdb:456:s38e02", "identity": {
+            "media_type": "episode", "show_title": "The Simpsons",
+            "title": "Correct episode", "season": 38, "episode": 2,
+            "metadata": {"plot": "Correct plot"}}}
+        fixed = playback.reconcile_requested_item(item, request)
+        self.assertEqual((fixed["season"], fixed["episode"]), (38, 2))
+        self.assertEqual(fixed["title"], "Correct episode")
+        self.assertEqual(fixed["item_key"], request["key"])
+
+    def test_resume_identity_does_not_cross_series(self):
+        item = {"media_type": "episode", "show_title": "Other Show",
+                "title": "Other", "season": -1, "episode": -1}
+        request = {"key": "episode:tmdb:456:s38e02", "identity": {
+            "media_type": "episode", "show_title": "The Simpsons",
+            "title": "Correct episode", "season": 38, "episode": 2}}
+        self.assertNotIn("item_key", playback.reconcile_requested_item(item, request))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2388,12 +2388,12 @@ def _refresh_umbrella_episode(row, next_episode=False):
     if row.get("media_type") != "episode":
         return row
     metadata = row.get("metadata") or {}
-    ids = metadata.get("uniqueid") or {}
+    ids = metadata.get("series_ids") or metadata.get("uniqueid") or {}
     if not any(str(ids.get(key) or "").strip() for key in ("imdb", "tmdb", "tvdb")):
         return row
     lookups = [("Umbrella", "plugin://plugin.video.umbrella/?" + urlencode({
         "action": "episodes", "tvshowtitle": row.get("show_title") or "",
-        "year": row.get("year") or "", "imdb": ids.get("imdb") or "",
+        "year": metadata.get("series_year") or row.get("year") or "", "imdb": ids.get("imdb") or "",
         "tmdb": ids.get("tmdb") or "", "tvdb": ids.get("tvdb") or "",
         "season": row.get("season") or 0,
     }))]
@@ -2403,7 +2403,7 @@ def _refresh_umbrella_episode(row, next_episode=False):
             "season": row.get("season") or 0, "widget": "true",
         })))
     properties = ["title", "showtitle", "season", "episode", "year",
-                  "plot", "art", "uniqueid", "runtime", "rating", "mpaa", "premiered"]
+                  "plot", "art", "uniqueid", "runtime", "rating", "mpaa", "premiered", "file"]
     for provider, directory in lookups:
         try:
             files = _rpc("Files.GetDirectory", {
@@ -2426,6 +2426,18 @@ def _refresh_umbrella_episode(row, next_episode=False):
                              "file_path": row.get("file_path") or "",
                              "art": exact.get("art") or row.get("art") or {}})
             enriched_metadata = dict(metadata)
+            if provider == "Umbrella":
+                from urllib.parse import urlparse, parse_qs
+                route = exact.get("file") or ""
+                query = parse_qs(urlparse(route).query)
+                if (route.startswith("plugin://plugin.video.umbrella/") and
+                        query.get("action") == ["play_Item"] and
+                        query.get("season") == [str(row.get("season"))] and
+                        query.get("episode") == [str(row.get("episode"))]):
+                    enriched["file_path"] = route
+                    enriched_metadata["verified_umbrella_route"] = route
+                    enriched_metadata["series_year"] = query.get("year", [""])[0]
+                    enriched_metadata["series_ids"] = {k: query.get(k, [""])[0] for k in ("imdb", "tmdb", "tvdb")}
             enriched_metadata.update({"plot": exact.get("plot") or metadata.get("plot") or "",
                                       "uniqueid": ids})
             enriched["metadata"] = enriched_metadata
@@ -2456,8 +2468,8 @@ def _play_local(params):
         return
     if is_next:
         row = _prepare_next_episode(row)
-    else:
-        row = _refresh_umbrella_episode(row)
+    if row.get("media_type") == "episode":
+        row = _refresh_umbrella_episode(row, next_episode=is_next)
     from resources.lib.kodihome import safe_saved_replay_path
     stored = safe_saved_replay_path(row.get("file_path"))
     # Only reuse a captured Umbrella route if it is a playable entry point.
@@ -2466,7 +2478,8 @@ def _play_local(params):
         action = parse_qs(urlparse(stored).query).get("action", [""])[0]
         if action != "play_Item":
             stored = ""
-    path = stored or umbrella_playback_path(row)
+    verified = safe_saved_replay_path((row.get("metadata") or {}).get("verified_umbrella_route"))
+    path = verified or stored or umbrella_playback_path(row)
     if not path:
         _notify("The next episode is recorded but its source is unavailable")
         if HANDLE >= 0:

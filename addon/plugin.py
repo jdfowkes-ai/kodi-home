@@ -2389,6 +2389,26 @@ def _refresh_umbrella_episode(row, next_episode=False):
         return row
     metadata = row.get("metadata") or {}
     ids = metadata.get("series_ids") or metadata.get("uniqueid") or {}
+    # TMDb TV details identify the parent, not the episode. Validate the
+    # returned show title before accepting its IDs or premiere year.
+    if not metadata.get("series_year") and str(ids.get("tmdb") or "").isdigit():
+        try:
+            directory = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+                "info": "details", "tmdb_type": "tv", "tmdb_id": ids["tmdb"], "widget": "true"})
+            shows = _rpc("Files.GetDirectory", {"directory": directory,
+                "properties": ["title", "showtitle", "year", "premiered", "uniqueid"]}).get("files", [])
+            norm = lambda value: " ".join(str(value or "").casefold().split())
+            show = next((entry for entry in shows if norm(entry.get("showtitle") or entry.get("title")) == norm(row.get("show_title"))), None)
+            if show:
+                parent_ids = dict(show.get("uniqueid") or {})
+                parent_ids.setdefault("tmdb", ids["tmdb"])
+                parent_year = show.get("year") or str(show.get("premiered") or "")[:4]
+                if parent_year:
+                    metadata = dict(metadata, series_ids=parent_ids, series_year=parent_year)
+                    row = dict(row, metadata=metadata)
+                    ids = parent_ids
+        except Exception as exc:
+            xbmc.log("Kodi Home: parent series lookup failed: %s" % exc, xbmc.LOGDEBUG)
     if not any(str(ids.get(key) or "").strip() for key in ("imdb", "tmdb", "tvdb")):
         return row
     lookups = [("Umbrella", "plugin://plugin.video.umbrella/?" + urlencode({
@@ -2479,7 +2499,11 @@ def _play_local(params):
         if action != "play_Item":
             stored = ""
     verified = safe_saved_replay_path((row.get("metadata") or {}).get("verified_umbrella_route"))
-    path = verified or stored or umbrella_playback_path(row)
+    if row.get("media_type") == "episode" and not row.get("kodi_db_id"):
+        # Never prefer a synthesized stale episode route over parent IDs.
+        path = verified or umbrella_playback_path(row)
+    else:
+        path = verified or stored or umbrella_playback_path(row)
     if not path:
         _notify("The next episode is recorded but its source is unavailable")
         if HANDLE >= 0:

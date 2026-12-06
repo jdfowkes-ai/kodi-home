@@ -124,8 +124,12 @@ def umbrella_playback_path(item):
     so a captured transient stream URL is not required for replay.
     """
     metadata = item.get("metadata") or {}
-    ids = metadata.get("uniqueid") or item.get("uniqueid") or {}
     media_type = str(item.get("media_type") or "")
+    ids = metadata.get("uniqueid") or item.get("uniqueid") or {}
+    if media_type == "episode":
+        ids = metadata.get("series_ids") or {}
+        if not metadata.get("series_year"):
+            return ""
     if media_type not in ("movie", "episode"):
         return ""
     if not any(str(ids.get(key) or "").strip() for key in ("imdb", "tmdb", "tvdb")):
@@ -133,7 +137,7 @@ def umbrella_playback_path(item):
     params = {
         "action": "play_Item",
         "title": item.get("title") or "",
-        "year": item.get("year") or "",
+        "year": (metadata.get("series_year") if media_type == "episode" else item.get("year")) or "",
         "imdb": ids.get("imdb") or "",
         "tmdb": ids.get("tmdb") or "",
         "tvdb": ids.get("tvdb") or "",

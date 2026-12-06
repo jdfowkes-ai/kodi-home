@@ -102,13 +102,24 @@ class PlaybackSessionTests(unittest.TestCase):
         route = playback.umbrella_playback_path({
             "media_type": "episode", "title": "Episode One", "show_title": "Example Show",
             "year": 2026, "season": 38, "episode": 1,
-            "metadata": {"uniqueid": {"tmdb": "456", "imdb": "tt123"}},
+            "metadata": {"uniqueid": {"tmdb": "999", "imdb": "tt999"},
+                         "series_ids": {"tmdb": "456", "imdb": "tt123"},
+                         "series_year": 1989},
         })
+        self.assertIn("year=1989", route)
+        self.assertNotIn("999", route)
         self.assertTrue(route.startswith("plugin://plugin.video.umbrella/?action=play_Item"))
         self.assertIn("tmdb=456", route)
         self.assertIn("season=38", route)
         self.assertIn("episode=1", route)
         self.assertIn("tvshowtitle=Example+Show", route)
+
+    def test_episode_fallback_rejects_unverified_parent(self):
+        self.assertEqual(playback.umbrella_playback_path({
+            "media_type": "episode", "title": "Episode", "show_title": "Show",
+            "year": 2026, "season": 38, "episode": 3,
+            "metadata": {"uniqueid": {"tmdb": "999", "imdb": "tt999"}},
+        }), "")
 
     def test_umbrella_fallback_requires_a_stable_provider_id(self):
         self.assertEqual(playback.umbrella_playback_path({

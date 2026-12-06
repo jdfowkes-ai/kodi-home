@@ -2059,7 +2059,7 @@ def _progress_widget(params):
             key: row[key] for key in (
                 "title", "year", "genre", "rating", "runtime", "season",
                 "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
-            ) if row.get(key) not in (None, "", [], 0)
+            ) if row.get(key) not in (None, "", [])
         }
         ratings = row.get("ratings") or {}
         imdb = ratings.get("imdb") or {}
@@ -2069,6 +2069,8 @@ def _progress_widget(params):
             info["mediatype"] = row["type"]
         if not info.get("title"):
             info["title"] = title
+        if not info.get("mediatype") and info.get("showtitle") and "season" in info and "episode" in info:
+            info["mediatype"] = "episode"
         if not info.get("mediatype") and not is_folder:
             info["mediatype"] = "video"
         art = dict(row.get("art") or {})

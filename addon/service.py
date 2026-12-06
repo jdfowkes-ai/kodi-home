@@ -608,7 +608,7 @@ def main():
                 key = "KodiHome.ProgressWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
                 enriched = ("plugin://plugin.video.kodihome/" in path and
-                            ("action=progress_widget" in path or "action=watchlist_items" in path))
+                            any("action=" + action in path for action in ("progress_widget", "watchlist_items", "watchlist_show", "library_items", "library_entry", "continue_watching")))
                 if enriched and revision and home.getProperty(key) != revision and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.setProperty(key, revision)
                 elif path and not enriched and home.getProperty(key):

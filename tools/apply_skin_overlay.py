@@ -778,6 +778,16 @@ def apply_overlay(skin_root: Path) -> None:
     template = row_template.read_text(encoding="utf-8")
     template = template.replace('{widget_path}</content>',
         '{widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.{widget_id}),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
+    # Route literal Umbrella widget sources through the local progress adapter.
+    # Dynamic Skin Variables expressions remain unchanged until resolved.
+    import re
+    from urllib.parse import quote
+    def enrich_umbrella_content(match):
+        original = match.group(1)
+        if not original.startswith("plugin://plugin.video.umbrella/") or "$" in original:
+            return match.group(0)
+        return "<content>plugin://plugin.video.kodihome/?action=progress_widget&amp;path=" + quote(original.replace("&amp;", "&"), safe="") + "</content>"
+    template = re.sub(r"<content>(plugin://plugin\.video\.umbrella/[^<]*)</content>", enrich_umbrella_content, template)
     row_template.write_text(template, encoding="utf-8")
     widgets = skin_root / "1080i/Includes_Widgets.xml"
     widget_source = widgets.read_text(encoding="utf-8")

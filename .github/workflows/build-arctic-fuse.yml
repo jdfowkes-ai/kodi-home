@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: jurialmunkey/script.skinvariables
-          ref: v2.3.16
+          ref: 7d0ce4471bd12fcfa6af2223ed59a68e8ed74ec7
           path: upstream/script.skinvariables
 
       - name: Install SVG conversion dependency

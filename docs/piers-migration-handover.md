@@ -2,6 +2,22 @@
 
 Last updated: 6 December 2026
 
+## Separate Shield test runtime
+
+The protected Omega installation will not be upgraded for initial testing. Model P2897 is the 2017 Shield TV and supports ARM64. The selected test runtime is Kodinerds Piers 22.0 RC2 for `arm64-v8a`, Android package `net.kodinerds.maven.kodi22`, version code `2190902`.
+
+Validated APK details:
+
+- File: `net.kodinerds.maven.kodi22.arm64-v8a-202612060153-dd29de03-Piers.apk`
+- SHA-256: `542762339a769ac6913d34678cf4f2067042d247e6c419870db1af0a84b445fd`
+- Minimum SDK: 24
+- Target SDK: 37
+- Archive integrity: passed
+- Manifest/package identity: passed
+- APK signer certificate SHA-256: `E5:DD:3A:8A:28:A7:27:04:DA:EE:94:17:B5:36:4B:BA:4E:4A:B4:83:6D:C4:ED:90:7A:CD:15:2B:25:E9:23:2C`
+
+This package has separate Android data and does not convert the official `org.xbmc.kodi` Omega databases.
+
 ## Protected recovery baseline
 
 - Kodi Home 0.5.149
@@ -30,6 +46,8 @@ The validator now reads the Skin Variables requirement from the selected skin's 
 
 Build #247 passed all steps at commit `9dd0a38e99d9fabc98984f4cd6d991299d28cad4`. Artifact `skin.arctic.fuse.3.kodihome` was created with SHA-256 digest `e2a88d30d7abd0cc4b2b44fa7e1ce670b4a519b404e59b52387598dd6f867ad8`.
 
+Build #248 passed all steps at commit `34aa5f24c539017a6383bfac5d6be734c7ae9704` and published the isolated repository to orphan branch `piers-repository`. Repository metadata, MD5, repository ZIP and every declared package URL were downloaded and validated after publication.
+
 ## Compatibility checklist
 
 - [x] Isolated Piers branch
@@ -41,6 +59,8 @@ Build #247 passed all steps at commit `9dd0a38e99d9fabc98984f4cd6d991299d28cad4`
 - [x] Full Piers overlay application passes in GitHub Actions
 - [x] Full Piers repository packaging passes in GitHub Actions
 - [x] Installable Piers skin artifact is produced
+- [x] Separate Piers Android runtime selected and APK identity/integrity verified
+- [x] Isolated Piers repository published and all package URLs validated
 - [x] Python unit suite passes locally: 20 tests
 - [x] Python compile validation passes locally
 - [x] Migration diff has no whitespace errors

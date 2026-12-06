@@ -65,7 +65,8 @@ def main():
                     metadata["uniqueid"][provider] = str(value)
             except Exception:
                 pass
-        LocalStore(xbmcaddon.Addon("plugin.video.kodihome")).add_watchlist_item({
+        store = LocalStore(xbmcaddon.Addon("plugin.video.kodihome"))
+        candidate = {
             "item_key": item_key,
             "media_type": media_type,
             "kodi_db_id": db_id,
@@ -73,9 +74,14 @@ def main():
             "year": year,
             "release_date": str(_call(tag, "getPremieredAsW3C", "") or "") or None,
             "metadata": metadata,
-        })
+        }
+        existing = store.find_watchlist_item(candidate)
+        if existing:
+            store.remove_watchlist_item(existing["item_key"])
+        else:
+            store.add_watchlist_item(candidate)
         xbmcgui.Window(10000).setProperty("KodiHome.WatchlistRevision", str(__import__("time").time_ns()))
-        xbmcgui.Dialog().notification("Kodi Home", "Added to Watchlist: " + title)
+        xbmcgui.Dialog().notification("Kodi Home", ("Removed from Watchlist: " if existing else "Added to Watchlist: ") + title)
     except Exception as exc:
         xbmc.log("Kodi Home context item failed: %s" % exc, xbmc.LOGERROR)
         xbmcgui.Dialog().notification("Kodi Home", "Could not add this item")

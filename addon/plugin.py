@@ -1992,6 +1992,34 @@ def _app_filtered_feed(params):
 
 
 
+def _progress_sources(params):
+    """Browse external folders and expose a selectable enriched widget URL."""
+    path = str(params.get("path") or "")
+    if not path:
+        _folder("Movie library", _url(action="progress_sources", path="videodb://movies/"))
+        _folder("TV library", _url(action="progress_sources", path="videodb://tvshows/"))
+        try:
+            addons = _rpc("Addons.GetAddons", {"type": "xbmc.addon.video", "enabled": True,
+                          "properties": ["name"]}).get("addons", [])
+            for addon in addons:
+                if addon.get("addonid") and addon["addonid"] != ADDON_ID:
+                    _folder(addon.get("name") or addon["addonid"],
+                            _url(action="progress_sources", path="plugin://" + addon["addonid"] + "/"))
+        except Exception as exc:
+            xbmc.log("Kodi Home: progress source picker: %s" % exc, xbmc.LOGWARNING)
+    elif _valid_hero_source(path) and "plugin.video.kodihome" not in path.lower():
+        _folder("Use this folder with local progress", _url(action="progress_widget", path=path))
+        try:
+            rows = _rpc("Files.GetDirectory", {"directory": path, "media": "video"}).get("files", [])
+            for row in rows:
+                target = str(row.get("file") or "")
+                if row.get("filetype") == "directory" and _valid_hero_source(target) and "plugin.video.kodihome" not in target.lower():
+                    _folder(row.get("label") or target, _url(action="progress_sources", path=target))
+        except Exception as exc:
+            xbmc.log("Kodi Home: progress source browse: %s" % exc, xbmc.LOGWARNING)
+    _finish()
+
+
 def _progress_widget(params):
     """Opt-in external widget with local playback indicators."""
     path = str(params.get("path") or "").strip()
@@ -2265,6 +2293,7 @@ def _root():
     _folder("Diagnostics", _url(action="diagnostics"))
     _folder("Continue Watching", _url(action="continue_watching"))
     _folder("Browse Series", _url(action="browse_series"))
+    _folder("Widgets with local progress", _url(action="progress_sources"))
     _folder("Apps", _url(action="apps"))
     _folder("Kodi Favourites", _url(action="kodi_favourites"))
     _folder("Umbrella Networks widget", _url(action="umbrella_folder_widget"))
@@ -3104,6 +3133,8 @@ def main():
 
     if action == "root":
         _root()
+    elif action == "progress_sources":
+        _progress_sources(params)
     elif action == "progress_widget":
         _progress_widget(params)
     elif action == "playback_diagnostics":

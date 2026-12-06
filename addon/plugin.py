@@ -2396,11 +2396,12 @@ def _refresh_umbrella_episode(row):
                              "show_title": exact.get("showtitle") or row.get("show_title") or "",
                              "year": exact.get("year") or row.get("year"),
                              "season": exact.get("season"), "episode": exact.get("episode"),
-                             "file_path": exact.get("file") or row.get("file_path") or "",
+                             # Metadata providers must never replace Umbrella playback.
+                             "file_path": row.get("file_path") or "",
                              "art": exact.get("art") or row.get("art") or {}})
             enriched_metadata = dict(metadata)
             enriched_metadata.update({"plot": exact.get("plot") or metadata.get("plot") or "",
-                                      "uniqueid": exact.get("uniqueid") or ids})
+                                      "uniqueid": ids})
             enriched["metadata"] = enriched_metadata
             STORE.refresh_playback_metadata(enriched)
             xbmc.log("Kodi Home: refreshed exact episode metadata from %s" % provider,
@@ -2423,8 +2424,8 @@ def _play_local(params):
         return
     if not is_next:
         row = _refresh_umbrella_episode(row)
-    from resources.lib.kodihome import safe_playback_path
-    stored = safe_playback_path(row.get("file_path"))
+    from resources.lib.kodihome import safe_saved_replay_path
+    stored = safe_saved_replay_path(row.get("file_path"))
     # Only reuse a captured Umbrella route if it is a playable entry point.
     if stored.startswith("plugin://plugin.video.umbrella/"):
         from urllib.parse import urlparse, parse_qs

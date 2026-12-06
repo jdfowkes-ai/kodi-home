@@ -85,6 +85,12 @@ class PlaybackSessionTests(unittest.TestCase):
         self.assertEqual(playback.safe_playback_path("plugin://plugin.video.umbrella/?action=play"),
                          "plugin://plugin.video.umbrella/?action=play")
 
+    def test_metadata_provider_route_is_never_used_for_replay(self):
+        self.assertEqual(playback.safe_saved_replay_path(
+            "plugin://plugin.video.themoviedb.helper/?info=play&tmdb_id=456"), "")
+        self.assertTrue(playback.safe_saved_replay_path(
+            "plugin://plugin.video.umbrella/?action=play_Item&tmdb=456"))
+
     def test_next_episode_url_changes_only_explicit_episode_field(self):
         value = playback.next_episode_path(
             "plugin://plugin.video.umbrella/?action=play&season=2&episode=4&id=99", 2, 4)

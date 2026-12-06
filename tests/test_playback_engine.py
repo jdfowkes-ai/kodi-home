@@ -67,6 +67,19 @@ class PlaybackSessionTests(unittest.TestCase):
         session.sample(5, 100, 1)
         self.assertIsNone(session.stop(5, 100))
 
+    def test_existing_resume_saves_seek_position_on_immediate_stop(self):
+        session = playback.PlaybackSession(self.item(), clock=Clock(), qualified=True)
+        session.sample(888, 1300, 1)
+        event = session.stop(960, 1300)
+        self.assertIsNotNone(event)
+        self.assertEqual(event["position"], 960)
+        self.assertFalse(event["completed"])
+
+    def test_play_from_beginning_still_requires_thirty_seconds(self):
+        session = playback.PlaybackSession(self.item(), clock=Clock(), qualified=False)
+        session.sample(0, 1300, 1)
+        self.assertIsNone(session.stop(5, 1300))
+
     def test_unsafe_stream_url_is_not_persisted(self):
         self.assertEqual(playback.safe_playback_path("https://temporary.example/stream.m3u8"), "")
         self.assertEqual(playback.safe_playback_path("plugin://plugin.video.umbrella/?action=play"),

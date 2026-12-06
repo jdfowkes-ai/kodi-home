@@ -718,6 +718,42 @@ def apply_hide_left_menu(skin_root: Path) -> None:
     hubs.write_text(source, encoding="utf-8")
 
 
+def apply_local_progress_indicators(skin_root: Path) -> None:
+    """Use local playback state without replacing native widget items."""
+    path = skin_root / "1080i/Includes_Objects.xml"
+    source = path.read_text(encoding="utf-8")
+    start = source.index('<include name="Object_Indicator_Visible">')
+    end = source.index('<include name="Object_Indicator_Selected">', start)
+    block = source[start:end]
+    item = "$PARAM[listitem]"
+    matches = []
+    active = []
+    completed = []
+    for index in range(64):
+        prop = "Window(Home).Property(KodiHome.ProgressSlot.%d." % index
+        def eq(field, label):
+            return "String.IsEqual(" + item + "." + label + "," + prop + field + "))"
+        movie = "[String.IsEqual(" + prop + "Type),movie) + String.IsEqual(" + item + ".DBType,movie) + " + eq("Title", "Title") + " + " + eq("Year", "Year") + "]"
+        episode = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,episode) + " + eq("Show", "TVShowTitle") + " + " + eq("Season", "Season") + " + " + eq("Episode", "Episode") + "]"
+        match = "[" + movie + " | " + episode + "]"
+        matches.append(match)
+        active.append("[" + match + " + String.IsEqual(" + prop + "State),in_progress)]")
+        completed.append("[" + match + " + String.IsEqual(" + prop + "State),completed)]")
+    # Expressions are parameter-expanded in the existing indicator include.
+    import re
+    for name, states in (("progress", active), ("watched", completed)):
+        pattern = r'(<param name="' + name + r'">)(.*?)(</param>)'
+        def replace(m):
+            setting = "Progress" if name == "progress" else "Watched"
+            return m[1] + "!Skin.HasSetting(Indicator.Disable" + setting + ") + [[" + " | ".join(states) + "] | [![" + " | ".join(matches) + "] + [" + m[2] + "]]]" + m[3]
+        block, count = re.subn(pattern, replace, block, count=1)
+        if count != 1:
+            raise RuntimeError("Missing indicator parameter: " + name)
+    source = source[:start] + block + source[end:]
+    ET.fromstring(source)
+    path.write_text(source, encoding="utf-8")
+
+
 def apply_overlay(skin_root: Path) -> None:
     addon_xml = skin_root / "addon.xml"
     if not addon_xml.is_file():
@@ -759,6 +795,7 @@ def apply_overlay(skin_root: Path) -> None:
     ET.fromstring(labels)
     labels_path.write_text(labels, encoding="utf-8")
 
+    apply_local_progress_indicators(skin_root)
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
     apply_home_back_menu(skin_root)

@@ -497,6 +497,7 @@ def main():
     playback_engine = _PlaybackEngine(spotlight_store)
     progress_slot_revision = None
     progress_identity_index = {}
+    progress_scan_cursors = {}
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
@@ -550,7 +551,20 @@ def main():
                 # Read absolute list positions without changing native items.
                 # Diagnostic only: do not alter playback or widget content.
                 for control in (301, *range(501, 511)):
-                    for index in (0, 1):
+                    if not xbmc.getCondVisibility("Control.IsVisible(%d)" % control):
+                        continue
+                    count_label = xbmc.getInfoLabel("Container(%d).NumItems" % control)
+                    try:
+                        count = max(0, int(count_label))
+                    except (ValueError, TypeError):
+                        count = 0
+                    # Rotate bounded batches rather than scan entire widgets every second.
+                    cursor = progress_scan_cursors.get(control, 0)
+                    if cursor >= count:
+                        cursor = 0
+                    stop = min(count, cursor + 8)
+                    progress_scan_cursors[control] = stop
+                    for index in range(cursor, stop):
                         prefix_at = "Container(%d).ListItemAbsolute(%d)." % (control, index)
                         title_at = xbmc.getInfoLabel(prefix_at + "Title")
                         key_at = "KodiHome.IdentityProbe.%d.%d" % (control, index)

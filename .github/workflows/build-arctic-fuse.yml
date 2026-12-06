@@ -19,18 +19,18 @@ jobs:
       - name: Check out Kodi Home
         uses: actions/checkout@v4
 
-      - name: Check out the pinned Arctic Fuse 3.4.18 source
+      - name: Check out the pinned Arctic Fuse 3.6.3 source
         uses: actions/checkout@v4
         with:
           repository: jurialmunkey/skin.arctic.fuse.3
-          ref: 4199a3fb1f0f37e4803d94d5238361596298a715
+          ref: e0a5f3a0b3203e51fee5d74bfa2c379336f4837f
           path: upstream/skin.arctic.fuse.3
 
       - name: Check out pinned Skin Variables
         uses: actions/checkout@v4
         with:
           repository: jurialmunkey/script.skinvariables
-          ref: v2.2.14
+          ref: v2.3.16
           path: upstream/script.skinvariables
 
       - name: Install SVG conversion dependency

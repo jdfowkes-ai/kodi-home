@@ -2628,7 +2628,9 @@ def _play_local(params):
     info = {"title": row.get("title") or "", "mediatype": row.get("media_type") or "video",
             "year": row.get("year") or 0, "tvshowtitle": row.get("show_title") or "",
             "season": row.get("season") or 0, "episode": row.get("episode") or 0}
-    _play(path, info, row.get("art"), start)
+    # Resolver-backed streams use the service resume request only.
+    # Avoid combining StartOffset with a second player seek during startup.
+    _play(path, info, row.get("art"), 0 if path.startswith("plugin://") else start)
 
 
 def _hide_continue(params):

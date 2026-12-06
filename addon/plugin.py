@@ -701,13 +701,18 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     runtime = info.pop("runtime", None)
     if runtime and not info.get("duration"):
         info["duration"] = runtime
+    local = _matching_local_resume(info)
+    if local and local.get("watched"):
+        info["playcount"] = max(1, int(info.get("playcount") or 0))
+    elif local:
+        info["playcount"] = 0
     item.setInfo("video", info)
     # Keep Kodi's original ISO metadata for sorting and filtering.
     # Supply a separate, locale-independent English display label.
     from datetime import date
     properties = dict(properties or {})
-    if resume is None and not folder:
-        resume = _matching_local_resume(info)
+    if resume is None and local and not local.get("watched"):
+        resume = local
     if resume:
         position = float(resume.get("position") or 0)
         total = float(resume.get("total") or 0)
@@ -749,14 +754,18 @@ def _matching_local_resume(info):
     """Apply the local resume point to matching items in every Kodi Home widget."""
     global _LOCAL_PROGRESS_CACHE
     if _LOCAL_PROGRESS_CACHE is None:
-        _LOCAL_PROGRESS_CACHE = STORE.list_local_progress()
+        _LOCAL_PROGRESS_CACHE = STORE.list_widget_playback()
     media_type = str(info.get("mediatype") or "").lower()
     db_id = int(info.get("dbid") or 0)
     for row in _LOCAL_PROGRESS_CACHE:
+        if media_type == "tvshow":
+            if row.get("media_type") == "episode" and row.get("state") == "in_progress" and str(row.get("show_title") or "").strip().casefold() == str(info.get("title") or "").strip().casefold():
+                return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
+            continue
         if row.get("media_type") != media_type:
             continue
         if db_id and int(row.get("kodi_db_id") or 0) == db_id:
-            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds")}
+            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
         if media_type == "episode":
             same = (str(row.get("show_title") or "").casefold() ==
                     str(info.get("tvshowtitle") or "").casefold() and
@@ -768,7 +777,7 @@ def _matching_local_resume(info):
                     (not row.get("year") or not info.get("year") or
                      int(row.get("year")) == int(info.get("year"))))
         if same:
-            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds")}
+            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
     return None
 
 

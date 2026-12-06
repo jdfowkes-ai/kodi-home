@@ -750,6 +750,25 @@ def apply_local_progress_indicators(skin_root: Path) -> None:
         if count != 1:
             raise RuntimeError("Missing indicator parameter: " + name)
     source = source[:start] + block + source[end:]
+    # Keep the native percentage texture as fallback for unmatched items.
+    start = source.index('<include name="Object_Indicator">')
+    end = source.index('</definition>', start)
+    block = source[start:end]
+    import re
+    pattern = r'(<include content="Object_Control">\s*<param name="control">image</param>\s*<texture[^>]*>)(\$VAR\[Defs_PercentPlayed\$PARAM\[affix\],progress/circle/p,\.png\])(</texture>.*?</include>\s*</include>)'
+    def rings(m):
+        original = m.group(0)
+        fallback = original.replace('<param name="control">image</param>', '<param name="control">image</param><visible>![' + " | ".join(active) + ']</visible>', 1)
+        local = []
+        for index, condition in enumerate(active):
+            texture = "$INFO[Window(Home).Property(KodiHome.ProgressSlot.%d.Percent),progress/circle/p,.png]" % index
+            ring = original.replace(m[2], texture).replace('<param name="control">image</param>', '<param name="control">image</param><visible>' + condition + '</visible>', 1)
+            local.append(ring)
+        return fallback + "\n" + "\n".join(local)
+    block, count = re.subn(pattern, rings, block, count=1, flags=re.S)
+    if count != 1:
+        raise RuntimeError("Missing native progress ring")
+    source = source[:start] + block + source[end:]
     ET.fromstring(source)
     path.write_text(source, encoding="utf-8")
 

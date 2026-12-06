@@ -495,6 +495,7 @@ def main():
     from resources.lib.kodihome import LocalStore
     spotlight_store = LocalStore(ADDON)
     playback_engine = _PlaybackEngine(spotlight_store)
+    progress_slot_revision = None
     spotlight_signature = None
     pending_resets = {}
     previous_widget = None
@@ -505,6 +506,28 @@ def main():
     next_diagnostic = 0
     while not monitor.waitForAbort(0.5):
         playback_engine.tick()
+        try:
+            revision = home.getProperty("KodiHome.PlaybackRevision")
+            if revision != progress_slot_revision:
+                rows = spotlight_store.list_widget_playback()[:64]
+                for index in range(64):
+                    prefix = "KodiHome.ProgressSlot.%d." % index
+                    row = rows[index] if index < len(rows) else {}
+                    duration = float(row.get("duration_seconds") or 0)
+                    position = float(row.get("position_seconds") or 0)
+                    percent = min(100, max(0, int(position * 100 / duration))) if duration > 0 else 0
+                    fields = {"Type": row.get("media_type"), "Title": row.get("title"),
+                              "Show": row.get("show_title"), "Year": row.get("year"),
+                              "Season": row.get("season"), "Episode": row.get("episode"),
+                              "State": row.get("state"), "Percent": percent if row else None}
+                    for field, value in fields.items():
+                        if value is None:
+                            home.clearProperty(prefix + field)
+                        else:
+                            home.setProperty(prefix + field, str(value))
+                progress_slot_revision = revision
+        except Exception as exc:
+            xbmc.log("%s: progress slot publication failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
         try:
             home.setProperty("KodiHome.DiagnosticHeartbeat", str(int(time.time())))
             if xbmcgui.getCurrentWindowId() == 10000 and time.monotonic() >= next_diagnostic:

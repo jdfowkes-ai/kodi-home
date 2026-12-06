@@ -143,14 +143,16 @@ def umbrella_playback_path(item):
 class PlaybackSession:
     """Count real forward playback and emit qualified durable checkpoints."""
 
-    def __init__(self, item, clock=None):
+    def __init__(self, item, clock=None, qualified=False):
         self.item = dict(item)
         self.clock = clock or time.monotonic
         self.last_clock = self.clock()
         self.last_position = None
         self.played_seconds = 0.0
         self.last_saved_played = 0.0
-        self.qualified = False
+        # Existing Continue Watching entries save their final stop/seek point
+        # immediately. The 30-second gate is only for adding new playback.
+        self.qualified = bool(qualified)
         self.closed = False
 
     def sample(self, position, duration, speed=1):

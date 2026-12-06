@@ -2443,6 +2443,7 @@ def _play_local(params):
     start = 0 if is_next or params.get("beginning") == "1" else int(float(row.get("position_seconds") or 0))
     xbmcgui.Window(10000).setProperty("KodiHome.ResumeRequest", json.dumps({
         "key": row["item_key"], "seconds": start, "expires": time.time() + 60,
+        "checkpoint_on_stop": not is_next and params.get("beginning") != "1",
         "identity": {k: row.get(k) for k in ("media_type", "title", "show_title", "season",
                                                 "episode", "year", "kodi_db_id", "art", "metadata")},
     }))

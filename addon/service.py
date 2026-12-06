@@ -82,8 +82,8 @@ class _PlaybackEngine:
                 return
             item, position, duration, speed = snapshot
             if self.session is None or self.start_pending:
-                self._apply_requested_resume(item)
-                self.session = self.PlaybackSession(item)
+                checkpoint_on_stop = self._apply_requested_resume(item)
+                self.session = self.PlaybackSession(item, qualified=checkpoint_on_stop)
                 self.start_pending = False
             self.last_position, self.last_duration = position, duration
             event = self.session.sample(position, duration, speed)
@@ -175,19 +175,19 @@ class _PlaybackEngine:
         home = xbmcgui.Window(10000)
         raw = home.getProperty("KodiHome.ResumeRequest")
         if not raw:
-            return
+            return False
         try:
             request = json.loads(raw)
             if float(request.get("expires") or 0) < time.time():
                 home.clearProperty("KodiHome.ResumeRequest")
-                return
+                return False
             if request.get("key") != item.get("item_key"):
                 identity = request.get("identity") or {}
                 def norm(value):
                     return str(value or "").strip().casefold()
                 fields = ("media_type", "show_title", "season", "episode") if item.get("media_type") == "episode" else ("media_type", "title", "year")
                 if not identity or not all(norm(identity.get(k)) == norm(item.get(k)) for k in fields):
-                    return
+                    return False
                 item["item_key"] = request["key"]
             seconds = float(request.get("seconds") or 0)
             if seconds > 0:
@@ -196,9 +196,11 @@ class _PlaybackEngine:
                 xbmc.log("%s: applied local resume seek to %.1f seconds" %
                          (LOG_PREFIX, seconds), xbmc.LOGINFO)
             home.clearProperty("KodiHome.ResumeRequest")
+            return bool(request.get("checkpoint_on_stop"))
         except Exception as exc:
             home.clearProperty("KodiHome.ResumeRequest")
             xbmc.log("%s: local resume seek failed: %s" % (LOG_PREFIX, exc), xbmc.LOGWARNING)
+            return False
 
     def _save(self, event):
         try:

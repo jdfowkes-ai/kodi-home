@@ -767,8 +767,8 @@ def _matching_local_resume(info):
         if db_id and int(row.get("kodi_db_id") or 0) == db_id:
             return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
         if media_type == "episode":
-            same = (str(row.get("show_title") or "").casefold() ==
-                    str(info.get("tvshowtitle") or "").casefold() and
+            same = (str(row.get("show_title") or "").strip().casefold() ==
+                    str(info.get("tvshowtitle") or info.get("showtitle") or "").strip().casefold() and
                     int(row.get("season") or 0) == int(info.get("season") or 0) and
                     int(row.get("episode") or 0) == int(info.get("episode") or 0))
         else:
@@ -1979,6 +1979,12 @@ def _app_filtered_feed(params):
             info["rating"] = imdb["rating"]
         if row.get("type") in ("movie", "tvshow", "episode"):
             info["mediatype"] = row["type"]
+        elif row.get("showtitle") and row.get("season") is not None and row.get("episode") is not None and int(row["season"]) >= 0 and int(row["episode"]) >= 0:
+            info["mediatype"] = "episode"
+        elif not is_folder and target.startswith("plugin://plugin.video.umbrella/") and not row.get("showtitle"):
+            info["mediatype"] = "movie"
+        if row.get("showtitle"):
+            info["tvshowtitle"] = row["showtitle"]
         if not info.get("title"):
             info["title"] = title
         if not info.get("mediatype") and not is_folder:

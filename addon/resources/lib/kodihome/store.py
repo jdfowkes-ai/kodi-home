@@ -58,6 +58,31 @@ def _release_date_value(value):
     return None
 
 
+def _watchlist_match(a, b):
+    if a["media_type"] != b["media_type"]:
+        return False
+    if a["item_key"] == b["item_key"]:
+        return True
+    def ids(row):
+        meta = row.get("metadata") or {}
+        nested = meta.get("uniqueid") or {}
+        return {k: str(nested.get(k) or meta.get(k) or "").strip()
+                for k in ("imdb", "tmdb", "tvdb")}
+    x, y = ids(a), ids(b)
+    common = [k for k in x if x[k] and y[k] and x[k] != "0" and y[k] != "0"]
+    if common:
+        return all(x[k] == y[k] for k in common)
+    norm = lambda v: " ".join(str(v or "").casefold().split())
+    return bool(a.get("year") and b.get("year") and
+                str(a["year"]) == str(b["year"]) and
+                norm(a.get("title")) == norm(b.get("title")))
+
+def _watchlist_row(row):
+    item = dict(row)
+    item["metadata"] = json.loads(item.pop("metadata_json"))
+    return item
+
+
 class LocalStore:
     """Own the add-on's local playback database."""
 
@@ -320,8 +345,17 @@ class LocalStore:
         media_type = item["media_type"]
         if media_type not in ("movie", "tvshow"):
             raise ValueError("Watchlist media_type must be 'movie' or 'tvshow'")
-        metadata_json = json.dumps(item.get("metadata") or {}, sort_keys=True)
+        item = dict(item)
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            matches = [_watchlist_row(row) for row in connection.execute(
+                "SELECT * FROM watchlist_items WHERE media_type=? ORDER BY added_at, item_key", (media_type,))]
+            matches = [row for row in matches if _watchlist_match(item, row)]
+            if matches:
+                original = matches[0]
+                item["item_key"] = original["item_key"]
+                item["metadata"] = dict(original.get("metadata") or {}, **(item.get("metadata") or {}))
+            metadata_json = json.dumps(item.get("metadata") or {}, sort_keys=True)
             connection.execute(
                 """
                 INSERT INTO watchlist_items (

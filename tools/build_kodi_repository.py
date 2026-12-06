@@ -111,8 +111,31 @@ def build(site_dir, skin_source):
         )
     package_addon(dependency_source, site_dir / dependency_id / (dependency_id + "-" + dependency_version + ".zip"), dependency_id)
 
+    repository_dependencies = []
+    dependency_root = PROJECT_ROOT / "upstream" / "repository-dependencies"
+    if dependency_root.exists():
+        for extra_source in sorted(path for path in dependency_root.iterdir() if path.is_dir()):
+            extra_xml = extra_source / "addon.xml"
+            if not extra_xml.exists():
+                continue
+            _, extra_id, extra_version = addon_metadata(extra_xml)
+            package_addon(
+                extra_source,
+                site_dir / extra_id / (extra_id + "-" + extra_version + ".zip"),
+                extra_id,
+            )
+            repository_dependencies.append(extra_xml)
+
     addons = ET.Element("addons")
-    for source_xml in (addon_source / "addon.xml", browse_source / "addon.xml", skin_source / "addon.xml", dependency_xml, repo_xml_path):
+    source_manifests = (
+        addon_source / "addon.xml",
+        browse_source / "addon.xml",
+        skin_source / "addon.xml",
+        dependency_xml,
+        *repository_dependencies,
+        repo_xml_path,
+    )
+    for source_xml in source_manifests:
         addons.append(ET.parse(source_xml).getroot())
     ET.indent(addons, space="    ")
     addons_path = site_dir / "addons.xml"

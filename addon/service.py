@@ -270,7 +270,8 @@ class _PlaybackEngine:
                              art={k: v for k, v in (item.get("art") or {}).items()
                                   if k in ("tvshow.poster", "tvshow.fanart", "tvshow.clearlogo")},
                              metadata={"series_key": item.get("show_title") or "",
-                                       "tvshowid": tvshow_id})
+                                       "tvshowid": tvshow_id,
+                                       "uniqueid": (item.get("metadata") or {}).get("uniqueid") or item.get("uniqueid") or {}})
         candidate["item_key"] = stable_item_key(candidate)
         if candidate.get("item_key"):
             self.store.save_next_episode(candidate, item["item_key"], unavailable=not bool(candidate.get("file_path")))

@@ -676,24 +676,17 @@ def apply_launcher_context_overlay(skin_root: Path) -> None:
 def apply_hide_left_menu(skin_root: Path) -> None:
     """Optional left navigation suppression; keep the native Options dialog."""
     flag = "Skin.HasSetting(KodiHome.HideLeftMenu)"
-    settings = skin_root / "1080i/Includes_SkinSettings.xml"
-    source = settings.read_text(encoding="utf-8")
-    start = source.index('<include name="SkinSettings_Items_Home">')
-    pos = source.index('<include content="Settings_Button" description="Position">', start)
-    toggle = """<include content="Settings_Button" description="Hide left navigation">
-            <param name="help">Hide the left menu. Use Back on the top Home widget to open Options.</param>
-            <param name="window">skinsettings</param>
-            <param name="baseid">$PARAM[baseid]</param>
-            <param name="id">098</param>
-            <param name="control">radiobutton</param>
-            <label>Hide left navigation menu</label>
-            <selected>Skin.HasSetting(KodiHome.HideLeftMenu)</selected>
-            <onclick>Skin.ToggleSetting(KodiHome.HideLeftMenu)</onclick>
-        </include>
-        """
-    source = source[:pos] + toggle + source[pos:]
-    ET.fromstring(source)
-    settings.write_text(source, encoding="utf-8")
+    settings = skin_root / "shortcuts/skinvariables-skinsettings.json"
+    config = json.loads(settings.read_text(encoding="utf-8"))
+    config["settings"]["kodihome_hide_left_menu"] = {
+        "label": "Hide left navigation menu",
+        "control": "radiobutton",
+        "group": "home_menu",
+        "description": "Hide the left menu. Use Back on the top Home widget to open Options.",
+        "selected": flag,
+        "onclick": [{"action": "Skin.ToggleSetting(KodiHome.HideLeftMenu)"}],
+    }
+    settings.write_text(json.dumps(config, ensure_ascii=False, indent=4) + "\n", encoding="utf-8")
     home = skin_root / "1080i/Includes_Home.xml"
     source = home.read_text(encoding="utf-8")
     start = source.index('<include name="Home_Switcher_Vert">')

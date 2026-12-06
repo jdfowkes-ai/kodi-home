@@ -66,6 +66,8 @@ def _watchlist_match(a, b):
     def ids(row):
         meta = row.get("metadata") or {}
         nested = meta.get("uniqueid") or {}
+        if not isinstance(nested, dict):
+            nested = {}
         return {k: str(nested.get(k) or meta.get(k) or "").strip()
                 for k in ("imdb", "tmdb", "tvdb")}
     x, y = ids(a), ids(b)
@@ -732,6 +734,14 @@ class LocalStore:
                       json.dumps(item.get("art") or {}), watched_at))
                 connection.execute("DELETE FROM next_episode_items WHERE item_key=?",
                                    (item["item_key"],))
+
+    def list_widget_playback(self):
+        with self._connection() as connection:
+            return [dict(row) for row in connection.execute(
+                "SELECT * FROM playback_progress ORDER BY updated_at DESC, item_key")]
+
+    def find_watchlist_item(self, item):
+        return next((row for row in self.list_watchlist() if _watchlist_match(row, item)), None)
 
     def list_local_progress(self):
         """Return independently tracked, visible unfinished titles."""

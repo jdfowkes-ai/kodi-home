@@ -101,7 +101,8 @@ class _PlaybackEngine:
                 self._save(event)
 
     def _snapshot(self):
-        from resources.lib.kodihome import safe_playback_path, stable_item_key
+        from resources.lib.kodihome import (reconcile_requested_item,
+                                            safe_playback_path, stable_item_key)
         try:
             players = _json_rpc("Player.GetActivePlayers")
             video = next((entry for entry in players if entry.get("type") == "video"), None)
@@ -151,11 +152,18 @@ class _PlaybackEngine:
                              "tvshowid": details.get("tvshowid"),
                              "series_key": details.get("showtitle") or ""},
             }
+            raw_resume = home.getProperty("KodiHome.ResumeRequest")
+            try:
+                resume_request = json.loads(raw_resume or "{}")
+                if float(resume_request.get("expires") or 0) >= time.time():
+                    item = reconcile_requested_item(item, resume_request)
+            except (TypeError, ValueError):
+                pass
             if item.get("show_title"):
                 item["media_type"] = "episode"
             if item["media_type"] == "episode" and any(item.get(k) is None or int(item[k]) < 0 for k in ("season", "episode")):
                 return None
-            item["item_key"] = stable_item_key(item)
+            item["item_key"] = item.get("item_key") or stable_item_key(item)
             if not item["item_key"]:
                 return None
             return item, float(position), float(duration), int(properties.get("speed") or 0)

@@ -716,6 +716,27 @@ class LocalStore:
             ).fetchone()
         return dict(row) if row else None
 
+    def refresh_playback_metadata(self, item):
+        """Correct display/source metadata without changing saved progress or identity."""
+        if not item.get("item_key"):
+            return False
+        art_json = json.dumps(item.get("art") or {})
+        metadata_json = json.dumps(item.get("metadata") or {})
+        with self._connection() as connection:
+            cursor = connection.execute("""
+                UPDATE playback_progress SET
+                    kodi_db_id=COALESCE(?, kodi_db_id), title=?, show_title=?, year=?,
+                    season=?, episode=?,
+                    file_path=CASE WHEN ?='' THEN file_path ELSE ? END,
+                    art_json=CASE WHEN ?='{}' THEN art_json ELSE ? END,
+                    metadata_json=CASE WHEN ?='{}' THEN metadata_json ELSE ? END
+                WHERE item_key=?
+            """, (item.get("kodi_db_id"), item.get("title") or "",
+                  item.get("show_title") or "", item.get("year"), item.get("season"),
+                  item.get("episode"), item.get("file_path") or "", item.get("file_path") or "",
+                  art_json, art_json, metadata_json, metadata_json, item["item_key"]))
+            return cursor.rowcount > 0
+
     def hide_playback(self, item_key):
         with self._connection() as connection:
             connection.execute(

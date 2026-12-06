@@ -19,7 +19,7 @@ Kodi database upgrades can make a return to Omega difficult. A successful GitHub
 - Skin Variables 2.3.16: `7d0ce4471bd12fcfa6af2223ed59a68e8ed74ec7`
 - Skin GUI API: 5.18.0
 - TMDb Helper dependency: 6.22.2
-- Piers build workflow: build-only artifact; no repository deployment
+- Piers build workflow: publishes only to the isolated `piers-repository` raw-content branch
 - Repository publication workflow: push to `main` only and still pins the Omega dependencies
 
 ## Build repair
@@ -45,6 +45,7 @@ Build #247 passed all steps at commit `9dd0a38e99d9fabc98984f4cd6d991299d28cad4`
 - [x] Python compile validation passes locally
 - [x] Migration diff has no whitespace errors
 - [x] Piers publication is excluded from the Omega repository channel
+- [x] Piers packages publish to a separate repository ID and raw-content branch
 - [x] Experimental poster progress functions are dormant and are not invoked by the Piers overlay
 - [ ] Shield runtime launch test on Kodi 22
 - [ ] Shield navigation and approved visual regression test

@@ -2,6 +2,7 @@
 """Build Kodi Home packages and a Kodi-compatible add-on repository site."""
 
 import hashlib
+import os
 import shutil
 import sys
 import xml.etree.ElementTree as ET
@@ -10,7 +11,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-PAGES_URL = "https://jdfowkes-ai.github.io/kodi-home"
+REPOSITORY_BASE_URL = os.environ.get(
+    "KODI_REPOSITORY_BASE_URL", "https://jdfowkes-ai.github.io/kodi-home"
+).rstrip("/")
+REPOSITORY_ID = os.environ.get("KODI_REPOSITORY_ID", "repository.kodihome")
+REPOSITORY_NAME = os.environ.get("KODI_REPOSITORY_NAME", "Kodi Home Repository")
+REPOSITORY_VERSION = os.environ.get("KODI_REPOSITORY_VERSION", "1.0.1")
 
 
 def addon_metadata(path):
@@ -28,21 +34,21 @@ def package_addon(source, output, addon_id):
 
 def repository_addon_xml():
     root = ET.Element("addon", {
-        "id": "repository.kodihome",
-        "name": "Kodi Home Repository",
-        "version": "1.0.1",
+        "id": REPOSITORY_ID,
+        "name": REPOSITORY_NAME,
+        "version": REPOSITORY_VERSION,
         "provider-name": "jdfowkes-ai",
     })
     requires = ET.SubElement(root, "requires")
     ET.SubElement(requires, "import", {"addon": "xbmc.addon", "version": "12.0.0"})
     extension = ET.SubElement(root, "extension", {
         "point": "xbmc.addon.repository",
-        "name": "Kodi Home Repository",
+        "name": REPOSITORY_NAME,
     })
     directory = ET.SubElement(extension, "dir")
-    ET.SubElement(directory, "info", {"compressed": "false"}).text = PAGES_URL + "/addons.xml"
-    ET.SubElement(directory, "checksum", {"verify": "md5"}).text = PAGES_URL + "/addons.xml.md5"
-    ET.SubElement(directory, "datadir").text = PAGES_URL + "/"
+    ET.SubElement(directory, "info", {"compressed": "false"}).text = REPOSITORY_BASE_URL + "/addons.xml"
+    ET.SubElement(directory, "checksum", {"verify": "md5"}).text = REPOSITORY_BASE_URL + "/addons.xml.md5"
+    ET.SubElement(directory, "datadir").text = REPOSITORY_BASE_URL + "/"
     ET.SubElement(directory, "hashes").text = "false"
     metadata = ET.SubElement(root, "extension", {"point": "xbmc.addon.metadata"})
     ET.SubElement(metadata, "summary", {"lang": "en_GB"}).text = "Kodi Home add-ons"
@@ -81,8 +87,8 @@ def build(site_dir, skin_source):
     browse_package_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(browse_zip, browse_package_dir / browse_zip.name)
 
-    repo_id = "repository.kodihome"
-    repo_version = "1.0.1"
+    repo_id = REPOSITORY_ID
+    repo_version = REPOSITORY_VERSION
     repo_root = PROJECT_ROOT / "repository" / repo_id
     repo_root.mkdir(parents=True, exist_ok=True)
     repo_xml = repository_addon_xml()
@@ -132,8 +138,8 @@ def build(site_dir, skin_source):
         + '<html lang="en">' + newline
         + '<head><meta charset="utf-8"><title>Kodi Home Repository</title></head>' + newline
         + '<body>' + newline
-        + '<h1>Kodi Home Repository</h1>' + newline
-        + '<p>Add this HTTPS source in Kodi: <code>' + PAGES_URL + '/</code></p>' + newline
+        + '<h1>' + REPOSITORY_NAME + '</h1>' + newline
+        + '<p>Repository base URL: <code>' + REPOSITORY_BASE_URL + '/</code></p>' + newline
         + '<p>Install the Kodi Home Repository ZIP below, then install Kodi Home from '
         + 'Kodi Home Repository.</p>' + newline
         + '<ul>' + newline + items + newline + '</ul>' + newline

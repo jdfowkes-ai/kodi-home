@@ -10,7 +10,13 @@ on:
       - ".github/workflows/build-arctic-fuse.yml"
 
 permissions:
-  contents: read
+  contents: write
+
+env:
+  KODI_REPOSITORY_BASE_URL: https://raw.githubusercontent.com/jdfowkes-ai/kodi-home/piers-repository
+  KODI_REPOSITORY_ID: repository.kodihome.piers
+  KODI_REPOSITORY_NAME: Kodi Home Piers Repository
+  KODI_REPOSITORY_VERSION: 1.0.0
 
 jobs:
   build:
@@ -73,3 +79,13 @@ jobs:
           name: skin.arctic.fuse.3.kodihome
           path: dist/skin.arctic.fuse.3.kodihome-*.zip
           if-no-files-found: error
+
+      - name: Publish isolated Piers repository channel
+        if: github.ref == 'refs/heads/migration/kodi-22-piers'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: piers-repository
+          publish_dir: validation-site
+          force_orphan: true
+          commit_message: Publish isolated Kodi 22 Piers repository

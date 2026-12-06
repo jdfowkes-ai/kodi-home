@@ -39,7 +39,8 @@ class _PlaybackPlayer(xbmc.Player):
         self.engine.request_start()
 
     def onPlayBackStarted(self):
-        self.engine.request_start()
+        # AVStarted is the readiness signal; do not seek on this callback.
+        pass
 
     def onPlayBackSeek(self, time, seekOffset):
         self.engine.capture_seek(time)
@@ -64,6 +65,7 @@ class _PlaybackEngine:
         self.player = _PlaybackPlayer(self)
         self.session = None
         self.start_pending = False
+        self.av_ready = False
         self.last_position = 0.0
         self.last_duration = 0.0
         self.lock = threading.RLock()
@@ -71,6 +73,7 @@ class _PlaybackEngine:
     def request_start(self):
         with self.lock:
             # Kodi may emit both Started and AVStarted for one playback.
+            self.av_ready = True
             if self.session is None:
                 self.start_pending = True
 
@@ -96,6 +99,8 @@ class _PlaybackEngine:
                 except Exception as exc:
                     xbmc.log("%s: active playback sample failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
                 return
+            if not self.av_ready:
+                return
             snapshot = self._snapshot()
             if not snapshot:
                 return
@@ -104,6 +109,8 @@ class _PlaybackEngine:
                 checkpoint_on_stop = self._apply_requested_resume(item)
                 self.session = self.PlaybackSession(item, qualified=checkpoint_on_stop)
                 self.start_pending = False
+                if checkpoint_on_stop:
+                    position = self.last_position
             self.last_position, self.last_duration = position, duration
             event = self.session.sample(position, duration, speed)
             if event:
@@ -116,7 +123,9 @@ class _PlaybackEngine:
 
     def finish(self, ended):
         with self.lock:
+            self.av_ready = False
             if not self.session:
+                self.start_pending = False
                 return
             event = self.session.stop(self.last_position, self.last_duration, ended=ended)
             self.session = None
@@ -215,7 +224,8 @@ class _PlaybackEngine:
                 item["item_key"] = request["key"]
             seconds = float(request.get("seconds") or 0)
             if seconds > 0:
-                self.player.seekTime(seconds)
+                if abs(float(self.player.getTime()) - seconds) > 3.0:
+                    self.player.seekTime(seconds)
                 self.last_position = seconds
                 xbmc.log("%s: applied local resume seek to %.1f seconds" %
                          (LOG_PREFIX, seconds), xbmc.LOGINFO)

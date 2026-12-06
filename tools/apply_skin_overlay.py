@@ -783,6 +783,46 @@ def apply_local_progress_indicators(skin_root: Path) -> None:
     path.write_text(source, encoding="utf-8")
 
 
+def apply_poster_progress_design(skin_root: Path) -> None:
+    """Use one native progress control and a separate episode badge."""
+    path = skin_root / "1080i/Includes_Objects.xml"
+    source = path.read_text(encoding="utf-8")
+    start = source.index('<include name="Object_Indicator">')
+    end = source.index('<include name="Object_Indicator_List">', start)
+    block = source[start:end]
+    # Keep non-progress indicators in their original group.
+    a = block.index('                <!-- Percentage -->')
+    b = block.index('                <!-- Timers -->', a)
+    block = block[:a] + block[b:]
+    a = block.index('                <!-- Progress -->')
+    b = block.index('                <!-- Watched -->', a)
+    block = block[:a] + block[b:]
+    marker = '        <definition>'
+    addition = """
+            <control type="progress">
+                <left>12</left><right>12</right><bottom>10</bottom><height>8</height>
+                <texturebg colordiffuse="main_fg_30" border="12,0,12,0">progress/progress-nib.png</texturebg>
+                <include content="Texture_Progress_Mid"><param name="colordiffuse">main_fg_90</param></include>
+                <info>$PARAM[listitem].PercentPlayed</info>
+                <visible>!Skin.HasSetting(Indicator.DisableProgress) + Integer.IsGreater($PARAM[listitem].PercentPlayed,0) + Integer.IsLess($PARAM[listitem].PercentPlayed,100)</visible>
+            </control>
+            <control type="group">
+                <right>12</right><top>12</top><width>62</width><height>48</height>
+                <visible>!Skin.HasSetting(Indicator.DisableEpisodes) + Integer.IsGreater($PARAM[listitem].Property(UnWatchedEpisodes),0) + [String.IsEqual($PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[listitem].DBType,season)]</visible>
+                <control type="image"><left>8</left><top>0</top><width>54</width><height>38</height><texture colordiffuse="ff8096aa" border="8">progress/progress-nib.png</texture></control>
+                <control type="image"><left>4</left><top>5</top><width>54</width><height>38</height><texture colordiffuse="ffbdcbd6" border="8">progress/progress-nib.png</texture></control>
+                <control type="image"><left>0</left><top>10</top><width>54</width><height>38</height><texture colordiffuse="ffffffff" border="8">progress/progress-nib.png</texture></control>
+                <control type="label"><left>0</left><top>10</top><width>54</width><height>38</height><font>font_hint_bold</font><align>center</align><aligny>center</aligny><textcolor>ff182b40</textcolor><label>$INFO[$PARAM[listitem].Property(UnWatchedEpisodes),+]</label></control>
+            </control>
+"""
+    block = block.replace(marker, marker + addition, 1)
+    # Do not display the old circular backing solely for progress or counts.
+    block = block.replace('<param name="listitem">$PARAM[listitem]</param>\n                </include>\n\n                <!-- Focused Item -->', '<param name="listitem">$PARAM[listitem]</param>\n                </include>\n                <visible>!$PARAM[listitem].IsResumable + !Integer.IsGreater($PARAM[listitem].Property(UnWatchedEpisodes),0)</visible>\n\n                <!-- Focused Item -->', 1)
+    source = source[:start] + block + source[end:]
+    ET.fromstring(source)
+    path.write_text(source, encoding="utf-8")
+
+
 def apply_overlay(skin_root: Path) -> None:
     addon_xml = skin_root / "addon.xml"
     if not addon_xml.is_file():
@@ -809,6 +849,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_app_background_overlay(skin_root)
     apply_native_apps_spotlight(skin_root)
     apply_home_transition_overlay(skin_root)
+    apply_poster_progress_design(skin_root)
     # Prefer explicit date formatting supplied by TMDbHelper.
     labels_path = skin_root / "1080i" / "Includes_Labels.xml"
     labels = labels_path.read_text(encoding="utf-8")

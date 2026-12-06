@@ -429,6 +429,10 @@ def _install_favourites_node():
 
 
 def main():
+    home = xbmcgui.Window(10000)
+    home.setProperty("KodiHome.ServiceLaunch", str(time.time()))
+    home.setProperty("KodiHome.DiagnosticHeartbeat", str(int(time.time())))
+    xbmc.log("Kodi Home: background service started", xbmc.LOGINFO)
     try:
         _install_favourites_node()
     except Exception as exc:
@@ -446,7 +450,6 @@ def main():
         daemon=True,
     )
     worker.start()
-    home = xbmcgui.Window(10000)
     next_metadata_refresh = time.monotonic() + 90
     previous = ""
     away = False

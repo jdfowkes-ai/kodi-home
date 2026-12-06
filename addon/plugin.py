@@ -1991,6 +1991,62 @@ def _app_filtered_feed(params):
     _finish()
 
 
+
+def _progress_widget(params):
+    """Opt-in external widget with local playback indicators."""
+    path = str(params.get("path") or "").strip()
+    if not _valid_hero_source(path) or "plugin.video.kodihome" in path.lower():
+        _notify("Invalid app content feed")
+        _finish()
+        return
+    try:
+        rows = _rpc("Files.GetDirectory", {
+            "directory": path,
+            "media": "video",
+            "properties": [
+                "title", "thumbnail", "art", "plot", "year",
+                "genre", "rating", "runtime", "season", "episode",
+                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
+            ],
+            }).get("files", [])
+    except Exception as exc:
+        xbmc.log("Kodi Home: app feed listing failed: %s" % exc, xbmc.LOGWARNING)
+        _notify("Couldn't load this app's feed")
+        _finish()
+        return
+    for row in rows:
+        title = str(row.get("title") or row.get("label") or "").strip()
+        target = str(row.get("file") or "").strip()
+        if not target:
+            continue
+        filetype = str(row.get("filetype") or "").lower()
+        is_folder = filetype in ("directory", "folder") or bool(row.get("isFolder"))
+        info = {
+            key: row[key] for key in (
+                "title", "year", "genre", "rating", "runtime", "season",
+                "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
+            ) if row.get(key) not in (None, "", [], 0)
+        }
+        ratings = row.get("ratings") or {}
+        imdb = ratings.get("imdb") or {}
+        if isinstance(imdb, dict) and imdb.get("rating"):
+            info["rating"] = imdb["rating"]
+        if row.get("type") in ("movie", "tvshow", "episode"):
+            info["mediatype"] = row["type"]
+        if not info.get("title"):
+            info["title"] = title
+        if not info.get("mediatype") and not is_folder:
+            info["mediatype"] = "video"
+        art = dict(row.get("art") or {})
+        if row.get("thumbnail") and not art.get("thumb"):
+            art["thumb"] = row["thumbnail"]
+        if row.get("id") and row.get("type") in ("movie", "tvshow", "episode") and path.startswith("videodb://"):
+            info["dbid"] = row["id"]
+        _video_item(title or "Untitled", target, info, art=art, folder=is_folder,
+                    imdb_rating=imdb.get("rating") if isinstance(imdb, dict) else None)
+    _finish()
+
+
 def _valid_hero_source(path):
     return bool(APP_FEED_PATH_RE.fullmatch(path) or
                 re.fullmatch(r"videodb://[A-Za-z0-9_./%?=&+%-]*", path))
@@ -3048,6 +3104,8 @@ def main():
 
     if action == "root":
         _root()
+    elif action == "progress_widget":
+        _progress_widget(params)
     elif action == "playback_diagnostics":
         _playback_diagnostics()
     elif action == "diagnostics":

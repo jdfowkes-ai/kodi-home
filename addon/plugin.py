@@ -701,13 +701,18 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     runtime = info.pop("runtime", None)
     if runtime and not info.get("duration"):
         info["duration"] = runtime
+    local = _matching_local_resume(info)
+    if local and local.get("watched"):
+        info["playcount"] = max(1, int(info.get("playcount") or 0))
+    elif local:
+        info["playcount"] = 0
     item.setInfo("video", info)
     # Keep Kodi's original ISO metadata for sorting and filtering.
     # Supply a separate, locale-independent English display label.
     from datetime import date
     properties = dict(properties or {})
-    if resume is None and not folder:
-        resume = _matching_local_resume(info)
+    if resume is None and local and not local.get("watched"):
+        resume = local
     if resume:
         position = float(resume.get("position") or 0)
         total = float(resume.get("total") or 0)
@@ -749,14 +754,18 @@ def _matching_local_resume(info):
     """Apply the local resume point to matching items in every Kodi Home widget."""
     global _LOCAL_PROGRESS_CACHE
     if _LOCAL_PROGRESS_CACHE is None:
-        _LOCAL_PROGRESS_CACHE = STORE.list_local_progress()
+        _LOCAL_PROGRESS_CACHE = STORE.list_widget_playback()
     media_type = str(info.get("mediatype") or "").lower()
     db_id = int(info.get("dbid") or 0)
     for row in _LOCAL_PROGRESS_CACHE:
+        if media_type == "tvshow":
+            if row.get("media_type") == "episode" and row.get("state") == "in_progress" and str(row.get("show_title") or "").strip().casefold() == str(info.get("title") or "").strip().casefold():
+                return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
+            continue
         if row.get("media_type") != media_type:
             continue
         if db_id and int(row.get("kodi_db_id") or 0) == db_id:
-            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds")}
+            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
         if media_type == "episode":
             same = (str(row.get("show_title") or "").casefold() ==
                     str(info.get("tvshowtitle") or "").casefold() and
@@ -768,7 +777,7 @@ def _matching_local_resume(info):
                     (not row.get("year") or not info.get("year") or
                      int(row.get("year")) == int(info.get("year"))))
         if same:
-            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds")}
+            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
     return None
 
 
@@ -1962,6 +1971,88 @@ def _app_filtered_feed(params):
             key: row[key] for key in (
                 "title", "year", "genre", "rating", "runtime", "season",
                 "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
+            ) if row.get(key) not in (None, "", [])
+        }
+        ratings = row.get("ratings") or {}
+        imdb = ratings.get("imdb") or {}
+        if isinstance(imdb, dict) and imdb.get("rating"):
+            info["rating"] = imdb["rating"]
+        if row.get("type") in ("movie", "tvshow", "episode"):
+            info["mediatype"] = row["type"]
+        if not info.get("title"):
+            info["title"] = title
+        if not info.get("mediatype") and not is_folder:
+            info["mediatype"] = "video"
+        art = dict(row.get("art") or {})
+        if row.get("thumbnail") and not art.get("thumb"):
+            art["thumb"] = row["thumbnail"]
+        _video_item(title or "Untitled", target, info, art=art, folder=is_folder,
+                    imdb_rating=imdb.get("rating") if isinstance(imdb, dict) else None)
+    _finish()
+
+
+
+def _progress_sources(params):
+    """Browse external folders and expose a selectable enriched widget URL."""
+    path = str(params.get("path") or "")
+    if not path:
+        _folder("Movie library", _url(action="progress_sources", path="videodb://movies/"))
+        _folder("TV library", _url(action="progress_sources", path="videodb://tvshows/"))
+        try:
+            addons = _rpc("Addons.GetAddons", {"type": "xbmc.addon.video", "enabled": True,
+                          "properties": ["name"]}).get("addons", [])
+            for addon in addons:
+                if addon.get("addonid") and addon["addonid"] != ADDON_ID:
+                    _folder(addon.get("name") or addon["addonid"],
+                            _url(action="progress_sources", path="plugin://" + addon["addonid"] + "/"))
+        except Exception as exc:
+            xbmc.log("Kodi Home: progress source picker: %s" % exc, xbmc.LOGWARNING)
+    elif _valid_hero_source(path) and "plugin.video.kodihome" not in path.lower():
+        _folder("Use this folder with local progress", _url(action="progress_widget", path=path))
+        try:
+            rows = _rpc("Files.GetDirectory", {"directory": path, "media": "video"}).get("files", [])
+            for row in rows:
+                target = str(row.get("file") or "")
+                if row.get("filetype") == "directory" and _valid_hero_source(target) and "plugin.video.kodihome" not in target.lower():
+                    _folder(row.get("label") or target, _url(action="progress_sources", path=target))
+        except Exception as exc:
+            xbmc.log("Kodi Home: progress source browse: %s" % exc, xbmc.LOGWARNING)
+    _finish()
+
+
+def _progress_widget(params):
+    """Opt-in external widget with local playback indicators."""
+    path = str(params.get("path") or "").strip()
+    if not _valid_hero_source(path) or "plugin.video.kodihome" in path.lower():
+        _notify("Invalid app content feed")
+        _finish()
+        return
+    try:
+        rows = _rpc("Files.GetDirectory", {
+            "directory": path,
+            "media": "video",
+            "properties": [
+                "title", "thumbnail", "art", "plot", "year",
+                "genre", "rating", "runtime", "season", "episode",
+                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
+            ],
+            }).get("files", [])
+    except Exception as exc:
+        xbmc.log("Kodi Home: app feed listing failed: %s" % exc, xbmc.LOGWARNING)
+        _notify("Couldn't load this app's feed")
+        _finish()
+        return
+    for row in rows:
+        title = str(row.get("title") or row.get("label") or "").strip()
+        target = str(row.get("file") or "").strip()
+        if not target:
+            continue
+        filetype = str(row.get("filetype") or "").lower()
+        is_folder = filetype in ("directory", "folder") or bool(row.get("isFolder"))
+        info = {
+            key: row[key] for key in (
+                "title", "year", "genre", "rating", "runtime", "season",
+                "episode", "showtitle", "mediatype", "playcount", "plot", "mpaa",
             ) if row.get(key) not in (None, "", [], 0)
         }
         ratings = row.get("ratings") or {}
@@ -1977,6 +2068,8 @@ def _app_filtered_feed(params):
         art = dict(row.get("art") or {})
         if row.get("thumbnail") and not art.get("thumb"):
             art["thumb"] = row["thumbnail"]
+        if row.get("id") and row.get("type") in ("movie", "tvshow", "episode") and path.startswith("videodb://"):
+            info["dbid"] = row["id"]
         _video_item(title or "Untitled", target, info, art=art, folder=is_folder,
                     imdb_rating=imdb.get("rating") if isinstance(imdb, dict) else None)
     _finish()
@@ -2200,6 +2293,7 @@ def _root():
     _folder("Diagnostics", _url(action="diagnostics"))
     _folder("Continue Watching", _url(action="continue_watching"))
     _folder("Browse Series", _url(action="browse_series"))
+    _folder("Widgets with local progress", _url(action="progress_sources"))
     _folder("Apps", _url(action="apps"))
     _folder("Kodi Favourites", _url(action="kodi_favourites"))
     _folder("Umbrella Networks widget", _url(action="umbrella_folder_widget"))
@@ -2894,7 +2988,13 @@ def _library_items(media_type):
             "plot": entry.get("plot", ""),
             "genre": entry.get("genre", []),
         }
-        context = [("Add to Watchlist", add_target)]
+        existing = STORE.find_watchlist_item({
+            "item_key": "%s:%s" % (info["mediatype"], db_id),
+            "media_type": info["mediatype"], "title": label,
+            "year": info.get("year"), "kodi_db_id": db_id,
+            "metadata": {"uniqueid": entry.get("uniqueid") or {}},
+        })
+        context = [("Remove from Watchlist", _url(action="remove_watchlist", key=existing["item_key"]))] if existing else [("Add to Watchlist", add_target)]
         _video_item(
             label,
             target,
@@ -2934,13 +3034,17 @@ def _spotlight_watchlist():
     if not title or not (tmdb.isdigit() or db_id > 0):
         _notify("Spotlight title has no reliable identifier")
         return
-    matches = []
-    for row in STORE.list_watchlist("all"):
-        if row["media_type"] != media_type:
-            continue
-        ids = (row.get("metadata") or {}).get("uniqueid") or {}
-        if (tmdb.isdigit() and str(ids.get("tmdb", "")) == tmdb) or (db_id > 0 and int(row.get("kodi_db_id") or 0) == db_id):
-            matches.append(row)
+    year = label("Year")
+    candidate = {
+        "item_key": "%s:tmdb:%s" % (media_type, tmdb) if tmdb.isdigit() else "%s:%s" % (media_type, db_id),
+        "media_type": media_type, "title": title,
+        "year": int(year) if year.isdigit() else None,
+        "kodi_db_id": db_id or None,
+        "metadata": {"uniqueid": {provider: label("UniqueID(%s)" % provider) or label("Property(%s_id)" % provider)
+                                   for provider in ("tmdb", "imdb", "tvdb")}},
+    }
+    existing = STORE.find_watchlist_item(candidate)
+    matches = [existing] if existing else []
     if matches:
         for row in matches:
             STORE.remove_watchlist_item(row["item_key"])
@@ -3029,6 +3133,10 @@ def main():
 
     if action == "root":
         _root()
+    elif action == "progress_sources":
+        _progress_sources(params)
+    elif action == "progress_widget":
+        _progress_widget(params)
     elif action == "playback_diagnostics":
         _playback_diagnostics()
     elif action == "diagnostics":

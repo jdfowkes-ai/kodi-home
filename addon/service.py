@@ -591,6 +591,18 @@ def main():
                         home.setProperty(key, revision)
                 elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
+        # Refresh only enriched video widgets, once per playback revision, at rest.
+        if (xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119) and not xbmc.Player().isPlaying():
+            revision = home.getProperty("KodiHome.PlaybackRevision")
+            for widget in range(501, 511):
+                key = "KodiHome.ProgressWidgetRevision.%d" % widget
+                path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
+                enriched = ("plugin://plugin.video.kodihome/" in path and
+                            ("action=progress_widget" in path or "action=watchlist_items" in path))
+                if enriched and revision and home.getProperty(key) != revision and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
+                    home.setProperty(key, revision)
+                elif path and not enriched and home.getProperty(key):
+                    home.clearProperty(key)
         # Position resets are scoped to the actual hub window and control.
         window_id = xbmcgui.getCurrentWindowId()
         if window_id == 10000 or 11101 <= window_id <= 11119:

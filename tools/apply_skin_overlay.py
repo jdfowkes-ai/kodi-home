@@ -547,7 +547,7 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     if source.count(content_end) != 2:
         raise RuntimeError("Unexpected widget content controls")
     source = source.replace(content_end,
-        '$PARAM[content]$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.$PARAM[id]),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.$PARAM[id]),&amp;khrefresh=,]</content>')
+        '$PARAM[content]$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.$PARAM[id]),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.$PARAM[id]),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.$PARAM[id]),&amp;khrefresh=,]</content>')
     # Metadata targeting is not equivalent to actual Spotlight focus.
     spotlight_start = source.index('<include name="Hub_Spotlight">')
     spotlight_end = source.index('<variable name="Hub_Action_Down">', spotlight_start)
@@ -777,7 +777,7 @@ def apply_overlay(skin_root: Path) -> None:
     row_template = skin_root / "shortcuts/generator/data/parts/widgets_row.xmltemplate"
     template = row_template.read_text(encoding="utf-8")
     template = template.replace('{widget_path}</content>',
-        '{widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
+        '{widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.{widget_id}),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
     row_template.write_text(template, encoding="utf-8")
     widgets = skin_root / "1080i/Includes_Widgets.xml"
     widget_source = widgets.read_text(encoding="utf-8")

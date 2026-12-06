@@ -58,6 +58,33 @@ def _release_date_value(value):
     return None
 
 
+def _watchlist_match(a, b):
+    if a["media_type"] != b["media_type"]:
+        return False
+    if a["item_key"] == b["item_key"]:
+        return True
+    def ids(row):
+        meta = row.get("metadata") or {}
+        nested = meta.get("uniqueid") or {}
+        if not isinstance(nested, dict):
+            nested = {}
+        return {k: str(nested.get(k) or meta.get(k) or "").strip()
+                for k in ("imdb", "tmdb", "tvdb")}
+    x, y = ids(a), ids(b)
+    common = [k for k in x if x[k] and y[k] and x[k] != "0" and y[k] != "0"]
+    if common:
+        return all(x[k] == y[k] for k in common)
+    norm = lambda v: " ".join(str(v or "").casefold().split())
+    return bool(a.get("year") and b.get("year") and
+                str(a["year"]) == str(b["year"]) and
+                norm(a.get("title")) == norm(b.get("title")))
+
+def _watchlist_row(row):
+    item = dict(row)
+    item["metadata"] = json.loads(item.pop("metadata_json"))
+    return item
+
+
 class LocalStore:
     """Own the add-on's local playback database."""
 
@@ -320,8 +347,17 @@ class LocalStore:
         media_type = item["media_type"]
         if media_type not in ("movie", "tvshow"):
             raise ValueError("Watchlist media_type must be 'movie' or 'tvshow'")
-        metadata_json = json.dumps(item.get("metadata") or {}, sort_keys=True)
+        item = dict(item)
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            matches = [_watchlist_row(row) for row in connection.execute(
+                "SELECT * FROM watchlist_items WHERE media_type=? ORDER BY added_at, item_key", (media_type,))]
+            matches = [row for row in matches if _watchlist_match(item, row)]
+            if matches:
+                original = matches[0]
+                item["item_key"] = original["item_key"]
+                item["metadata"] = dict(original.get("metadata") or {}, **(item.get("metadata") or {}))
+            metadata_json = json.dumps(item.get("metadata") or {}, sort_keys=True)
             connection.execute(
                 """
                 INSERT INTO watchlist_items (
@@ -390,6 +426,23 @@ class LocalStore:
             today_value = date.today()
         query = "SELECT * FROM watchlist_items ORDER BY added_at DESC"
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            canonical = []
+            for raw in connection.execute("SELECT * FROM watchlist_items ORDER BY added_at, item_key").fetchall():
+                item = _watchlist_row(raw)
+                match = next((row for row in canonical if _watchlist_match(row, item)), None)
+                if match is None:
+                    canonical.append(item)
+                    continue
+                metadata = dict(item.get("metadata") or {}, **(match.get("metadata") or {}))
+                for field in ("kodi_db_id", "year", "release_date"):
+                    match[field] = match.get(field) or item.get(field)
+                match["metadata"] = metadata
+                connection.execute("""UPDATE watchlist_items SET kodi_db_id=?, year=?,
+                    release_date=?, metadata_json=? WHERE item_key=?""",
+                    (match.get("kodi_db_id"), match.get("year"), match.get("release_date"),
+                     json.dumps(metadata, sort_keys=True), match["item_key"]))
+                connection.execute("DELETE FROM watchlist_items WHERE item_key=?", (item["item_key"],))
             rows = connection.execute(query).fetchall()
         result = []
         for row in rows:
@@ -681,6 +734,14 @@ class LocalStore:
                       json.dumps(item.get("art") or {}), watched_at))
                 connection.execute("DELETE FROM next_episode_items WHERE item_key=?",
                                    (item["item_key"],))
+
+    def list_widget_playback(self):
+        with self._connection() as connection:
+            return [dict(row) for row in connection.execute(
+                "SELECT * FROM playback_progress ORDER BY updated_at DESC, item_key")]
+
+    def find_watchlist_item(self, item):
+        return next((row for row in self.list_watchlist() if _watchlist_match(row, item)), None)
 
     def list_local_progress(self):
         """Return independently tracked, visible unfinished titles."""

@@ -804,7 +804,14 @@ def apply_poster_progress_design(skin_root: Path) -> None:
                 <texturebg colordiffuse="main_fg_30" border="12,0,12,0">progress/progress-nib.png</texturebg>
                 <include content="Texture_Progress_Mid"><param name="colordiffuse">main_fg_90</param></include>
                 <info>$PARAM[listitem].PercentPlayed</info>
-                <visible>!Skin.HasSetting(Indicator.DisableProgress) + Integer.IsGreater($PARAM[listitem].PercentPlayed,0) + Integer.IsLess($PARAM[listitem].PercentPlayed,100)</visible>
+                <visible>String.IsEmpty($PARAM[listitem].Property(KodiHome.ProgressPercent)) + !Skin.HasSetting(Indicator.DisableProgress) + Integer.IsGreater($PARAM[listitem].PercentPlayed,0) + Integer.IsLess($PARAM[listitem].PercentPlayed,100)</visible>
+            </control>
+            <control type="progress">
+                <left>12</left><right>12</right><bottom>10</bottom><height>8</height>
+                <texturebg colordiffuse="main_fg_30" border="12,0,12,0">progress/progress-nib.png</texturebg>
+                <include content="Texture_Progress_Mid"><param name="colordiffuse">main_fg_90</param></include>
+                <info>$PARAM[listitem].Property(KodiHome.ProgressPercent)</info>
+                <visible>!Skin.HasSetting(Indicator.DisableProgress) + Integer.IsGreater($PARAM[listitem].Property(KodiHome.ProgressPercent),0) + Integer.IsLess($PARAM[listitem].Property(KodiHome.ProgressPercent),100)</visible>
             </control>
             <control type="group">
                 <right>12</right><top>12</top><width>62</width><height>48</height>

@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-BASE_VERSION = "3.4.18"
+BASE_VERSION = "3.6.3"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
 CUSTOM_ADDON_VERSION = "0.5.102"
@@ -856,7 +856,6 @@ def apply_overlay(skin_root: Path) -> None:
     apply_app_background_overlay(skin_root)
     apply_native_apps_spotlight(skin_root)
     apply_home_transition_overlay(skin_root)
-    apply_poster_progress_design(skin_root)
     # Prefer explicit date formatting supplied by TMDbHelper.
     labels_path = skin_root / "1080i" / "Includes_Labels.xml"
     labels = labels_path.read_text(encoding="utf-8")

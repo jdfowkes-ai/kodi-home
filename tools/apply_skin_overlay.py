@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.101"
+CUSTOM_ADDON_VERSION = "0.5.102"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -824,32 +824,6 @@ def apply_overlay(skin_root: Path) -> None:
     ET.fromstring(labels)
     labels_path.write_text(labels, encoding="utf-8")
 
-    apply_local_progress_indicators(skin_root)
-    # Spotlight has its own focused list, not a standard poster layout.
-    spotlight_path = skin_root / "1080i/Includes_Hubs.xml"
-    spotlight_source = spotlight_path.read_text(encoding="utf-8")
-    spotlight_start = spotlight_source.index('<include name="Hub_Spotlight">')
-    spotlight_end = spotlight_source.index('<variable name="Hub_Action_Down">', spotlight_start)
-    spotlight_block = spotlight_source[spotlight_start:spotlight_end]
-    spotlight_marker = '<control type="grouplist" id="310">'
-    if spotlight_block.count(spotlight_marker) != 1:
-        raise RuntimeError("Unexpected Spotlight controls")
-    spotlight_indicator = """<control type="group">
-                    <left>40</left>
-                    <top>0</top>
-                    <width>64</width>
-                    <height>64</height>
-                    <visible>Control.IsVisible(301) + !String.IsEqual(Container(301).ListItem.Property(KodiHome.AppTile),true)</visible>
-                    <include content="Object_Indicator">
-                        <param name="listitem">Container(301).ListItem</param>
-                        <param name="right">0</param>
-                    </include>
-                </control>
-                """
-    spotlight_block = spotlight_block.replace(spotlight_marker, spotlight_indicator + spotlight_marker, 1)
-    spotlight_source = spotlight_source[:spotlight_start] + spotlight_block + spotlight_source[spotlight_end:]
-    ET.fromstring(spotlight_source)
-    spotlight_path.write_text(spotlight_source, encoding="utf-8")
     apply_episode_art_fallback(skin_root)
     apply_hub_back_navigation(skin_root)
     apply_home_back_menu(skin_root)

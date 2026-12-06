@@ -2903,7 +2903,13 @@ def _library_items(media_type):
             "plot": entry.get("plot", ""),
             "genre": entry.get("genre", []),
         }
-        context = [("Add to Watchlist", add_target)]
+        existing = STORE.find_watchlist_item({
+            "item_key": "%s:%s" % (info["mediatype"], db_id),
+            "media_type": info["mediatype"], "title": label,
+            "year": info.get("year"), "kodi_db_id": db_id,
+            "metadata": {"uniqueid": entry.get("uniqueid") or {}},
+        })
+        context = [("Remove from Watchlist", _url(action="remove_watchlist", key=existing["item_key"]))] if existing else [("Add to Watchlist", add_target)]
         _video_item(
             label,
             target,
@@ -2943,13 +2949,17 @@ def _spotlight_watchlist():
     if not title or not (tmdb.isdigit() or db_id > 0):
         _notify("Spotlight title has no reliable identifier")
         return
-    matches = []
-    for row in STORE.list_watchlist("all"):
-        if row["media_type"] != media_type:
-            continue
-        ids = (row.get("metadata") or {}).get("uniqueid") or {}
-        if (tmdb.isdigit() and str(ids.get("tmdb", "")) == tmdb) or (db_id > 0 and int(row.get("kodi_db_id") or 0) == db_id):
-            matches.append(row)
+    year = label("Year")
+    candidate = {
+        "item_key": "%s:tmdb:%s" % (media_type, tmdb) if tmdb.isdigit() else "%s:%s" % (media_type, db_id),
+        "media_type": media_type, "title": title,
+        "year": int(year) if year.isdigit() else None,
+        "kodi_db_id": db_id or None,
+        "metadata": {"uniqueid": {provider: label("UniqueID(%s)" % provider) or label("Property(%s_id)" % provider)
+                                   for provider in ("tmdb", "imdb", "tvdb")}},
+    }
+    existing = STORE.find_watchlist_item(candidate)
+    matches = [existing] if existing else []
     if matches:
         for row in matches:
             STORE.remove_watchlist_item(row["item_key"])

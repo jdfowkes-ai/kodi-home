@@ -837,7 +837,11 @@ class LocalStore:
                 FROM next_episode_items n
                 LEFT JOIN playback_progress p ON p.item_key=n.source_item_key
                 WHERE NOT EXISTS (SELECT 1 FROM playback_progress p
-                                  WHERE p.item_key=n.item_key)
+                                  WHERE p.item_key=n.item_key
+                                  OR (p.media_type='episode'
+                                      AND trim(n.show_title)<>''
+                                      AND lower(trim(p.show_title))=lower(trim(n.show_title))
+                                      AND p.season=n.season AND p.episode=n.episode))
                 AND NOT EXISTS (SELECT 1 FROM hidden_continue_watching h
                                 WHERE h.item_key=n.item_key)
                 ORDER BY n.updated_at DESC, n.item_key

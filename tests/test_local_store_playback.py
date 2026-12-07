@@ -57,6 +57,13 @@ class LocalStorePlaybackTests(unittest.TestCase):
         with self.store._connection() as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM watched_history").fetchone()[0], 1)
 
+    def test_newer_completed_alias_hides_stale_episode_progress(self):
+        stale = dict(self.item(1), item_key="episode:old:s01e01", year=1989)
+        watched = dict(self.item(1), item_key="episode:new:s01e01", year=2026)
+        self.store.save_playback(stale, 35, 100)
+        self.store.save_playback(watched, 100, 100, completed=True)
+        self.assertEqual(self.store.list_local_progress(), [])
+
     def test_next_episode_does_not_duplicate_in_progress_episode(self):
         current, upcoming = self.item(1), self.item(2)
         self.store.save_playback(current, 95, 100, completed=True)

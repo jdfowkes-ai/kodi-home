@@ -757,12 +757,12 @@ class LocalStore:
                     AND (
                         (p.media_type='episode' AND trim(p.show_title)<>'' AND
                          lower(trim(newer.show_title))=lower(trim(p.show_title)) AND
-                         newer.season=p.season AND newer.episode=p.episode AND
-                         (newer.year=p.year OR COALESCE(newer.year,0)=0 OR COALESCE(p.year,0)=0))
+                         newer.season=p.season AND newer.episode=p.episode)
                         OR
                         (p.media_type='movie' AND trim(p.title)<>'' AND
                          lower(trim(newer.title))=lower(trim(p.title)) AND
-                         newer.year=p.year AND p.year>0)
+                         (newer.year=p.year OR COALESCE(newer.year,0)=0 OR
+                          COALESCE(p.year,0)=0))
                     )
                 )
                 AND NOT EXISTS

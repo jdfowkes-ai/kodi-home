@@ -73,5 +73,20 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.assertEqual(self.store.list_next_episodes(), [])
 
 
+    def test_stale_queue_alias_stays_hidden_after_next_episode_progress(self):
+        first, second, third = self.item(1), self.item(2), self.item(3)
+        alias = dict(second, item_key="episode:imdb:alternate:s01e02")
+        self.store.save_playback(first, 100, 100, completed=True)
+        self.store.save_next_episode(second, first["item_key"])
+        self.store.save_playback(alias, 100, 100, completed=True)
+        self.store.save_next_episode(third, alias["item_key"])
+        self.assertEqual([r["item_key"] for r in self.store.list_next_episodes()],
+                         [third["item_key"]])
+        self.store.save_playback(third, 35, 100)
+        self.assertEqual(self.store.list_next_episodes(), [])
+        self.assertEqual([r["item_key"] for r in self.store.list_local_progress()],
+                         [third["item_key"]])
+
+
 if __name__ == "__main__":
     unittest.main()

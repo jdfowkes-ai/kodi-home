@@ -2413,6 +2413,11 @@ def _continue_item(row, next_episode=False):
         row = _prepare_next_episode(row)
     elif row.get("media_type") == "movie" and not (row.get("metadata") or {}).get("plot"):
         row = _refresh_movie_metadata(row)
+    elif row.get("media_type") == "episode" and not (row.get("metadata") or {}).get("plot"):
+        # Current episodes need the same exact SxxExx enrichment as queued
+        # next episodes. Previously this happened only after the item played,
+        # leaving the Continue Watching information panel blank.
+        row = _refresh_umbrella_episode(row)
     position = float(row.get("position_seconds") or 0)
     duration = float(row.get("duration_seconds") or 0)
     percent = int(min(100, max(0, round(position * 100 / duration)))) if duration else 0

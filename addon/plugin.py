@@ -716,9 +716,13 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     if resume:
         position = float(resume.get("position") or 0)
         total = float(resume.get("total") or 0)
+        percent = int(min(100, max(0, round(position * 100 / total)))) if total else 0
         properties.setdefault("KodiHome.LocalProgress", "true")
-        properties.setdefault("KodiHome.ProgressPercent", str(
-            int(min(100, max(0, round(position * 100 / total)))) if total else 0))
+        properties.setdefault("KodiHome.ProgressPercent", str(percent))
+        # Arctic Fuse's native circular indicator also reads WatchedProgress.
+        # Supplying it explicitly keeps progress visible on TV-show folders,
+        # where Kodi does not reliably expose ListItem.PercentPlayed.
+        properties.setdefault("WatchedProgress", str(percent))
     if not properties.get("KodiHome.PremiereUK"):
         raw_date = info.get("premiered") or info.get("firstaired")
         if raw_date:
@@ -2379,6 +2383,8 @@ def _continue_item(row, next_episode=False):
     row = _decode_row(row)
     if next_episode:
         row = _prepare_next_episode(row)
+    elif row.get("media_type") == "movie" and not (row.get("metadata") or {}).get("plot"):
+        row = _refresh_movie_metadata(row)
     position = float(row.get("position_seconds") or 0)
     duration = float(row.get("duration_seconds") or 0)
     percent = int(min(100, max(0, round(position * 100 / duration)))) if duration else 0
@@ -2407,6 +2413,87 @@ def _continue_item(row, next_episode=False):
     target = _url(action="play_local", key=row["item_key"], next="1" if next_episode else "0")
     _video_item(title, target, info, art=row.get("art"), context=context,
                 properties=properties, resume={"position": position, "total": duration})
+
+
+def _refresh_movie_metadata(row):
+    """Fill a local movie progress row without changing its playback route."""
+    row = dict(row)
+    metadata = dict(row.get("metadata") or {})
+    art = dict(row.get("art") or {})
+    ids = dict(metadata.get("uniqueid") or {})
+    try:
+        from urllib.parse import urlparse, parse_qs
+        query = parse_qs(urlparse(row.get("file_path") or "").query)
+        for provider in ("imdb", "tmdb", "tvdb"):
+            if not ids.get(provider) and query.get(provider):
+                ids[provider] = query[provider][0]
+    except (TypeError, ValueError):
+        pass
+
+    candidates = []
+    if int(row.get("kodi_db_id") or 0) > 0:
+        try:
+            details = _movie_details(row["kodi_db_id"])
+            if details:
+                candidates.append(details)
+        except Exception as exc:
+            xbmc.log("Kodi Home: Continue Watching movie library metadata failed: %s" % exc,
+                     xbmc.LOGDEBUG)
+
+    if not candidates:
+        try:
+            result = _rpc("VideoLibrary.GetMovies", {"properties": [
+                "title", "year", "premiered", "plot", "genre", "art", "uniqueid",
+                "rating", "mpaa", "runtime", "studio", "director",
+            ]})
+            wanted_title = " ".join(str(row.get("title") or "").casefold().split())
+            wanted_year = int(row.get("year") or 0)
+            for movie in result.get("movies", []):
+                movie_ids = movie.get("uniqueid") or {}
+                id_match = any(str(ids.get(key) or "") == str(movie_ids.get(key) or "")
+                               for key in ("imdb", "tmdb", "tvdb") if ids.get(key))
+                title_match = (" ".join(str(movie.get("title") or "").casefold().split()) ==
+                               wanted_title and
+                               (not wanted_year or not movie.get("year") or
+                                int(movie.get("year")) == wanted_year))
+                if id_match or title_match:
+                    candidates.append(movie)
+                    break
+        except Exception as exc:
+            xbmc.log("Kodi Home: Continue Watching movie scan failed: %s" % exc,
+                     xbmc.LOGDEBUG)
+
+    if not candidates and str(ids.get("tmdb") or "").isdigit():
+        try:
+            path = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+                "info": "details", "tmdb_type": "movie", "tmdb_id": ids["tmdb"],
+                "widget": "true",
+            })
+            candidates = _rpc("Files.GetDirectory", {
+                "directory": path,
+                "media": "video",
+                "properties": ["title", "year", "premiered", "plot", "genre", "art",
+                               "uniqueid", "rating", "mpaa", "runtime", "studio"],
+            }).get("files", [])
+        except Exception as exc:
+            xbmc.log("Kodi Home: TMDb movie details failed: %s" % exc, xbmc.LOGDEBUG)
+
+    details = next((item for item in candidates if item.get("plot")), None)
+    if not details:
+        return row
+    for field in ("plot", "genre", "rating", "mpaa", "runtime", "studio", "director", "premiered"):
+        if details.get(field):
+            metadata[field] = details[field]
+    metadata["uniqueid"] = details.get("uniqueid") or ids
+    for key, value in (details.get("art") or {}).items():
+        if value and not art.get(key):
+            art[key] = value
+    row["metadata"] = metadata
+    row["art"] = art
+    if not row.get("year") and details.get("year"):
+        row["year"] = details["year"]
+    STORE.refresh_playback_metadata(row)
+    return row
 
 
 def _playback_diagnostics():
@@ -3311,44 +3398,3 @@ def main():
     elif action == "refresh_launcher":
         group_id = params.get("group_id", "")
         control = params.get("control", "")
-        if group_id.isdigit() and control.isdigit():
-            home = xbmcgui.Window(10000)
-            flag = "KodiHome.LauncherDirty." + group_id
-            if (home.getProperty(flag) == "true"
-                    and not home.getProperty("KodiHome.LauncherReturn")
-                    and xbmc.getCondVisibility("Control.HasFocus(%s)" % control)
-                    and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == group_id):
-                home.clearProperty(flag)
-                home.setProperty("KodiHome.LauncherRevision.%s" % control, str(time.time()))
-    elif action == "launch_app":
-        package_name = params.get("package", "")
-        if ANDROID_PACKAGE_RE.fullmatch(package_name):
-            group_id = int(params.get("group_id", 0))
-            if group_id and STORE.get_app_group(group_id):
-                STORE.launcher_state(group_id, "app:" + package_name, opened=True)
-                xbmc.log("Kodi Home MRU: saved app=%s group=%s" % (package_name, group_id), xbmc.LOGWARNING)
-                xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
-            _queue_launcher_return(group_id, "android")
-            _finish()
-            xbmc.executebuiltin("StartAndroidActivity(%s)" % package_name)
-            return
-        else:
-            _notify("Invalid Android package name")
-        _finish()
-    elif action == "play_library":
-        _play_library(params.get("media_type", "episode"), int(params.get("db_id", 0)), int(params.get("start", 0)))
-    else:
-        if HANDLE >= 0:
-            xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:
-        xbmc.log("Kodi Home UI failed: %s" % exc, xbmc.LOGERROR)
-        if HANDLE >= 0:
-            try:
-                xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
-            except Exception:
-                xbmcplugin.endOfDirectory(HANDLE, succeeded=False)

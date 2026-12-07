@@ -2495,7 +2495,6 @@ def _refresh_movie_metadata(row):
     STORE.refresh_playback_metadata(row)
     return row
 
-
 def _playback_diagnostics():
     home = xbmcgui.Window(10000)
     progress = STORE.list_local_progress()
@@ -3398,3 +3397,44 @@ def main():
     elif action == "refresh_launcher":
         group_id = params.get("group_id", "")
         control = params.get("control", "")
+        if group_id.isdigit() and control.isdigit():
+            home = xbmcgui.Window(10000)
+            flag = "KodiHome.LauncherDirty." + group_id
+            if (home.getProperty(flag) == "true"
+                    and not home.getProperty("KodiHome.LauncherReturn")
+                    and xbmc.getCondVisibility("Control.HasFocus(%s)" % control)
+                    and xbmc.getInfoLabel("Container(%s).ListItem.Property(KodiHome.LauncherGroup)" % control) == group_id):
+                home.clearProperty(flag)
+                home.setProperty("KodiHome.LauncherRevision.%s" % control, str(time.time()))
+    elif action == "launch_app":
+        package_name = params.get("package", "")
+        if ANDROID_PACKAGE_RE.fullmatch(package_name):
+            group_id = int(params.get("group_id", 0))
+            if group_id and STORE.get_app_group(group_id):
+                STORE.launcher_state(group_id, "app:" + package_name, opened=True)
+                xbmc.log("Kodi Home MRU: saved app=%s group=%s" % (package_name, group_id), xbmc.LOGWARNING)
+                xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+            _queue_launcher_return(group_id, "android")
+            _finish()
+            xbmc.executebuiltin("StartAndroidActivity(%s)" % package_name)
+            return
+        else:
+            _notify("Invalid Android package name")
+        _finish()
+    elif action == "play_library":
+        _play_library(params.get("media_type", "episode"), int(params.get("db_id", 0)), int(params.get("start", 0)))
+    else:
+        if HANDLE >= 0:
+            xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        xbmc.log("Kodi Home UI failed: %s" % exc, xbmc.LOGERROR)
+        if HANDLE >= 0:
+            try:
+                xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+            except Exception:
+                xbmcplugin.endOfDirectory(HANDLE, succeeded=False)

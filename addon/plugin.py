@@ -114,6 +114,7 @@ def _app_selected_studios(app):
 ADDON = xbmcaddon.Addon(ADDON_ID)
 STORE = LocalStore(ADDON)
 _LOCAL_PROGRESS_CACHE = None
+_LOCAL_PROGRESS_INDEX = None
 
 
 def _ensure_background_service():
@@ -754,36 +755,63 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=folder)
 
 
-def _matching_local_resume(info):
-    """Apply the local resume point to matching items in every Kodi Home widget."""
-    global _LOCAL_PROGRESS_CACHE
+def _normalise_identity(value):
+    return " ".join(str(value or "").strip().casefold().split())
+
+
+def _local_progress_index():
+    """Build stable O(1) playback lookups once for the current directory."""
+    global _LOCAL_PROGRESS_CACHE, _LOCAL_PROGRESS_INDEX
+    if _LOCAL_PROGRESS_INDEX is not None:
+        return _LOCAL_PROGRESS_INDEX
     if _LOCAL_PROGRESS_CACHE is None:
         _LOCAL_PROGRESS_CACHE = STORE.list_widget_playback()
+    index = {}
+    for row in _LOCAL_PROGRESS_CACHE:
+        kind = str(row.get("media_type") or "").lower()
+        db_id = int(row.get("kodi_db_id") or 0)
+        if db_id:
+            index.setdefault(("dbid", kind, db_id), row)
+        if kind == "episode":
+            show = _normalise_identity(row.get("show_title"))
+            if show:
+                index.setdefault(("episode", show, int(row.get("season") or 0),
+                                  int(row.get("episode") or 0)), row)
+                if row.get("state") == "in_progress":
+                    index.setdefault(("tvshow", show), row)
+        elif kind == "movie":
+            title = _normalise_identity(row.get("title"))
+            if title:
+                index.setdefault(("movie", title, int(row.get("year") or 0)), row)
+                index.setdefault(("movie-title", title), row)
+    _LOCAL_PROGRESS_INDEX = index
+    return index
+
+
+def _matching_local_resume(info):
+    """Apply the local resume point to matching items in every Kodi Home widget."""
+    index = _local_progress_index()
     media_type = str(info.get("mediatype") or "").lower()
     db_id = int(info.get("dbid") or 0)
-    for row in _LOCAL_PROGRESS_CACHE:
-        if media_type == "tvshow":
-            if row.get("media_type") == "episode" and row.get("state") == "in_progress" and str(row.get("show_title") or "").strip().casefold() == str(info.get("title") or "").strip().casefold():
-                return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
-            continue
-        if row.get("media_type") != media_type:
-            continue
-        if db_id and int(row.get("kodi_db_id") or 0) == db_id:
-            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
-        if media_type == "episode":
-            same = (str(row.get("show_title") or "").strip().casefold() ==
-                    str(info.get("tvshowtitle") or info.get("showtitle") or "").strip().casefold() and
-                    int(row.get("season") or 0) == int(info.get("season") or 0) and
-                    int(row.get("episode") or 0) == int(info.get("episode") or 0))
-        else:
-            same = (str(row.get("title") or "").casefold() ==
-                    str(info.get("title") or "").casefold() and
-                    (not row.get("year") or not info.get("year") or
-                     int(row.get("year")) == int(info.get("year"))))
-        if same:
-            return {"position": row.get("position_seconds"), "total": row.get("duration_seconds"), "watched": row.get("state") == "completed"}
+    row = index.get(("dbid", media_type, db_id)) if db_id else None
+    if row is None and media_type == "tvshow":
+        row = index.get(("tvshow", _normalise_identity(info.get("title"))))
+    elif row is None and media_type == "episode":
+        row = index.get((
+            "episode",
+            _normalise_identity(info.get("tvshowtitle") or info.get("showtitle")),
+            int(info.get("season") or 0),
+            int(info.get("episode") or 0),
+        ))
+    elif row is None and media_type == "movie":
+        title = _normalise_identity(info.get("title"))
+        year = int(info.get("year") or 0)
+        row = index.get(("movie", title, year)) or index.get(("movie-title", title))
+    if row is not None:
+        return {"position": row.get("position_seconds"),
+                "total": row.get("duration_seconds"),
+                "watched": row.get("state") == "completed"}
     return None
-
 
 def _finish(content="videos"):
     xbmcplugin.setContent(HANDLE, content)

@@ -2417,7 +2417,7 @@ def _continue_item(row, next_episode=False):
         # Current episodes need the same exact SxxExx enrichment as queued
         # next episodes. Previously this happened only after the item played,
         # leaving the Continue Watching information panel blank.
-        row = _refresh_umbrella_episode(row)
+        row = _refresh_episode_metadata(row)
     position = float(row.get("position_seconds") or 0)
     duration = float(row.get("duration_seconds") or 0)
     percent = int(min(100, max(0, round(position * 100 / duration)))) if duration else 0
@@ -2600,12 +2600,12 @@ def _prepare_next_episode(row):
             art[key] = art.get("tvshow." + key) or source_art.get("tvshow." + key) or source_art.get(key) or ""
     row["art"] = art
     if row.get("title") == "Next episode" or not metadata.get("plot") or not art.get("thumb"):
-        row = _refresh_umbrella_episode(row, next_episode=True)
+        row = _refresh_episode_metadata(row, next_episode=True)
     return row
 
 
-def _refresh_umbrella_episode(row, next_episode=False):
-    """Resolve one exact episode so stale next-item metadata is replaced."""
+def _refresh_episode_metadata(row, next_episode=False):
+    """Resolve exact episode metadata without invoking the playback provider."""
     if row.get("media_type") != "episode":
         return row
     metadata = row.get("metadata") or {}
@@ -2632,12 +2632,7 @@ def _refresh_umbrella_episode(row, next_episode=False):
             xbmc.log("Kodi Home: parent series lookup failed: %s" % exc, xbmc.LOGDEBUG)
     if not any(str(ids.get(key) or "").strip() for key in ("imdb", "tmdb", "tvdb")):
         return row
-    lookups = [("Umbrella", "plugin://plugin.video.umbrella/?" + urlencode({
-        "action": "episodes", "tvshowtitle": row.get("show_title") or "",
-        "year": metadata.get("series_year") or row.get("year") or "", "imdb": ids.get("imdb") or "",
-        "tmdb": ids.get("tmdb") or "", "tvdb": ids.get("tvdb") or "",
-        "season": row.get("season") or 0,
-    }))]
+    lookups = []
     if str(ids.get("tmdb") or "").isdigit():
         lookups.append(("TMDb Helper", "plugin://plugin.video.themoviedb.helper/?" + urlencode({
             "info": "episodes", "tmdb_type": "tv", "tmdb_id": ids["tmdb"],
@@ -2667,18 +2662,6 @@ def _refresh_umbrella_episode(row, next_episode=False):
                              "file_path": row.get("file_path") or "",
                              "art": exact.get("art") or row.get("art") or {}})
             enriched_metadata = dict(metadata)
-            if provider == "Umbrella":
-                from urllib.parse import urlparse, parse_qs
-                route = exact.get("file") or ""
-                query = parse_qs(urlparse(route).query)
-                if (route.startswith("plugin://plugin.video.umbrella/") and
-                        query.get("action") == ["play_Item"] and
-                        query.get("season") == [str(row.get("season"))] and
-                        query.get("episode") == [str(row.get("episode"))]):
-                    enriched["file_path"] = route
-                    enriched_metadata["verified_umbrella_route"] = route
-                    enriched_metadata["series_year"] = query.get("year", [""])[0]
-                    enriched_metadata["series_ids"] = {k: query.get(k, [""])[0] for k in ("imdb", "tmdb", "tvdb")}
             enriched_metadata.update({"plot": exact.get("plot") or metadata.get("plot") or "",
                                       "uniqueid": ids})
             enriched["metadata"] = enriched_metadata

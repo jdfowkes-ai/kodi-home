@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.102"
+CUSTOM_ADDON_VERSION = "0.5.103"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -815,7 +815,7 @@ def apply_poster_progress_design(skin_root: Path) -> None:
             </control>
             <control type="group">
                 <right>12</right><top>12</top><width>62</width><height>48</height>
-                <visible>!Skin.HasSetting(Indicator.DisableEpisodes) + Integer.IsGreater($PARAM[listitem].Property(UnWatchedEpisodes),0) + [String.IsEqual($PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[listitem].DBType,season)]</visible>
+                <visible>!Skin.HasSetting(Indicator.DisableEpisodes) + Integer.IsGreater($PARAM[listitem].Property(UnWatchedEpisodes),0) + [String.IsEqual($PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[listitem].DBType,season) | String.IsEqual($PARAM[listitem].Property(KodiHome.NextEpisode),true)]</visible>
                 <control type="image"><left>8</left><top>0</top><width>54</width><height>38</height><texture colordiffuse="ff8096aa" border="8">progress/progress-nib.png</texture></control>
                 <control type="image"><left>4</left><top>5</top><width>54</width><height>38</height><texture colordiffuse="ffbdcbd6" border="8">progress/progress-nib.png</texture></control>
                 <control type="image"><left>0</left><top>10</top><width>54</width><height>38</height><texture colordiffuse="ffffffff" border="8">progress/progress-nib.png</texture></control>

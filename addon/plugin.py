@@ -712,6 +712,10 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     # Supply a separate, locale-independent English display label.
     from datetime import date
     properties = dict(properties or {})
+    if info.get("mediatype") == "tvshow" and not properties.get("UnWatchedEpisodes"):
+        remaining = STORE.get_series_episode_count(info.get("title") or label)
+        if remaining is not None:
+            properties["UnWatchedEpisodes"] = str(remaining)
     if resume is None and local and not local.get("watched"):
         resume = local
     if resume:
@@ -840,7 +844,8 @@ def _movie_details(movie_id):
 
 
 def _show_details(show_id):
-    base = ["title", "year", "premiered", "plot", "genre", "art", "uniqueid"]
+    minimal = ["title", "year", "premiered", "plot", "genre", "art", "uniqueid"]
+    base = minimal + ["episode", "watchedepisodes"]
     enriched = base + ["rating", "mpaa", "studio"]
     try:
         result = _rpc(
@@ -848,10 +853,16 @@ def _show_details(show_id):
             {"tvshowid": int(show_id), "properties": enriched},
         )
     except Exception:
-        result = _rpc(
-            "VideoLibrary.GetTVShowDetails",
-            {"tvshowid": int(show_id), "properties": base},
-        )
+        try:
+            result = _rpc(
+                "VideoLibrary.GetTVShowDetails",
+                {"tvshowid": int(show_id), "properties": base},
+            )
+        except Exception:
+            result = _rpc(
+                "VideoLibrary.GetTVShowDetails",
+                {"tvshowid": int(show_id), "properties": minimal},
+            )
     return result.get("tvshowdetails")
 
 
@@ -2431,6 +2442,9 @@ def _continue_item(row, next_episode=False):
         "KodiHome.ProgressPercent": str(percent),
         "KodiHome.NextEpisode": "true" if next_episode else "false",
     }
+    remaining = STORE.get_series_episode_count(row.get("show_title"))
+    if remaining is not None:
+        properties["UnWatchedEpisodes"] = str(remaining)
     context = [] if next_episode else [
         ("Play from beginning", _url(action="play_local", key=row["item_key"], next="0", beginning="1")),
         ("Remove from Continue Watching", _url(action="hide_continue", key=row["item_key"])),
@@ -2669,7 +2683,8 @@ def _refresh_episode_metadata(row, next_episode=False):
                 if exact.get(field):
                     enriched_metadata[field] = exact[field]
             if next_episode:
-                STORE.save_next_episode(enriched, row["source_item_key"], unavailable=bool(row.get("unavailable")))
+                STORE.save_next_episode(enriched, row["source_item_key"],
+                                        unavailable=bool(row.get("unavailable")), touch=False)
             else:
                 STORE.refresh_playback_metadata(enriched)
             xbmc.log("Kodi Home: refreshed exact episode metadata from %s" % provider,
@@ -2855,6 +2870,11 @@ def _watchlist_items(bucket):
                 for field in ("plot", "genre", "rating", "mpaa", "runtime", "studio", "art", "uniqueid"):
                     if not metadata.get(field) and details.get(field):
                         metadata[field] = details[field]
+                if row["media_type"] == "tvshow":
+                    total = details.get("episode")
+                    watched = details.get("watchedepisodes")
+                    if total is not None and watched is not None:
+                        STORE.save_series_episode_count(row["title"], max(0, int(total) - int(watched)))
             except Exception:
                 pass
         from resources.lib.kodihome.store import _release_date_value
@@ -2872,6 +2892,9 @@ def _watchlist_items(bucket):
             "studio": metadata.get("studio") or [],
         }
         properties = {"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}
+        remaining = STORE.get_series_episode_count(row["title"])
+        if remaining is not None:
+            properties["UnWatchedEpisodes"] = str(remaining)
         ids = metadata.get("uniqueid") or {}
         for provider in ("tmdb", "imdb", "tvdb"):
             if ids.get(provider):
@@ -3142,6 +3165,9 @@ def _spotlight_watchlist():
     if not title or not (tmdb.isdigit() or db_id > 0):
         _notify("Spotlight title has no reliable identifier")
         return
+    remaining = label("Property(UnWatchedEpisodes)")
+    if remaining.isdigit():
+        STORE.save_series_episode_count(title, int(remaining))
     year = label("Year")
     candidate = {
         "item_key": "%s:tmdb:%s" % (media_type, tmdb) if tmdb.isdigit() else "%s:%s" % (media_type, db_id),

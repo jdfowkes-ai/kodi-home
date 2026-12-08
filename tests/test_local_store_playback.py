@@ -87,6 +87,24 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.assertEqual([r["item_key"] for r in self.store.list_local_progress()],
                          [third["item_key"]])
 
+    def test_metadata_refresh_preserves_next_episode_order(self):
+        first, second = self.item(1), self.item(2)
+        self.store.save_playback(first, 100, 100, completed=True)
+        self.store.save_next_episode(second, first["item_key"])
+        before = self.store.list_next_episodes()[0]["updated_at"]
+        enriched = dict(second, title="Correct episode title")
+        self.store.save_next_episode(enriched, first["item_key"], touch=False)
+        row = self.store.list_next_episodes()[0]
+        self.assertEqual(row["updated_at"], before)
+        self.assertEqual(row["title"], "Correct episode title")
+
+    def test_series_episode_count_changes_only_when_value_changes(self):
+        self.assertTrue(self.store.save_series_episode_count("The Simpsons", 812))
+        self.assertEqual(self.store.get_series_episode_count(" the   simpsons "), 812)
+        self.assertFalse(self.store.save_series_episode_count("THE SIMPSONS", 812))
+        self.assertTrue(self.store.save_series_episode_count("The Simpsons", 813))
+        self.assertEqual(self.store.get_series_episode_count("The Simpsons"), 813)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -152,8 +152,8 @@ class LocalStore:
     def _initialize(self):
         with self._connection() as connection:
             schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if 0 < schema_version < 11:
-                backup_path = self.path.with_name("kodi-home.pre-v11.sqlite3")
+            if 0 < schema_version < 12:
+                backup_path = self.path.with_name("kodi-home.pre-v12.sqlite3")
                 if not backup_path.exists():
                     backup = sqlite3.connect(str(backup_path))
                     try:
@@ -297,6 +297,16 @@ class LocalStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS series_episode_counts (
+                    title_key TEXT PRIMARY KEY,
+                    show_title TEXT NOT NULL,
+                    unwatched_count INTEGER NOT NULL CHECK(unwatched_count >= 0),
+                    updated_at INTEGER NOT NULL
+                )
+                """
+            )
             app_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(apps)")
             }
@@ -335,7 +345,7 @@ class LocalStore:
                         "INSERT OR IGNORE INTO app_groups (name, sort_order, created_at) VALUES (?, ?, ?)",
                         (name, sort_order, int(time.time())),
                     )
-            connection.execute("PRAGMA user_version = 11")
+            connection.execute("PRAGMA user_version = 12")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.
@@ -806,7 +816,7 @@ class LocalStore:
                 (item_key, time.time_ns()),
             )
 
-    def save_next_episode(self, item, source_item_key, unavailable=False):
+    def save_next_episode(self, item, source_item_key, unavailable=False, touch=True):
         if item.get("media_type") != "episode" or not item.get("item_key"):
             raise ValueError("Invalid next episode")
         with self._connection() as connection:
@@ -821,13 +831,47 @@ class LocalStore:
                     file_path=CASE WHEN excluded.file_path='' THEN next_episode_items.file_path ELSE excluded.file_path END,
                     art_json=CASE WHEN excluded.art_json='{}' THEN next_episode_items.art_json ELSE excluded.art_json END,
                     metadata_json=CASE WHEN excluded.metadata_json='{}' THEN next_episode_items.metadata_json ELSE excluded.metadata_json END,
-                    unavailable=excluded.unavailable, updated_at=excluded.updated_at
+                    unavailable=excluded.unavailable,
+                    updated_at=CASE WHEN ? THEN excluded.updated_at ELSE next_episode_items.updated_at END
             """, (item["item_key"], source_item_key, item.get("kodi_db_id"),
                   item.get("title") or "Next episode", item.get("show_title") or "",
                   item.get("year"), item.get("season"), item.get("episode"),
                   item.get("file_path") or "", json.dumps(item.get("art") or {}),
                   json.dumps(item.get("metadata") or {}), 1 if unavailable else 0,
-                  time.time_ns()))
+                  time.time_ns(), 1 if touch else 0))
+
+    def save_series_episode_count(self, show_title, count):
+        title = " ".join(str(show_title or "").split())
+        try:
+            count = int(count)
+        except (TypeError, ValueError):
+            return False
+        if not title or count < 0:
+            return False
+        key = title.casefold()
+        with self._connection() as connection:
+            cursor = connection.execute("""
+                INSERT INTO series_episode_counts
+                    (title_key, show_title, unwatched_count, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(title_key) DO UPDATE SET
+                    show_title=excluded.show_title,
+                    unwatched_count=excluded.unwatched_count,
+                    updated_at=excluded.updated_at
+                WHERE series_episode_counts.unwatched_count<>excluded.unwatched_count
+            """, (key, title, count, time.time_ns()))
+            return cursor.rowcount > 0
+
+    def get_series_episode_count(self, show_title):
+        key = " ".join(str(show_title or "").split()).casefold()
+        if not key:
+            return None
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT unwatched_count FROM series_episode_counts WHERE title_key=?",
+                (key,),
+            ).fetchone()
+        return int(row[0]) if row else None
 
     def list_next_episodes(self):
         with self._connection() as connection:

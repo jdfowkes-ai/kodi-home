@@ -126,6 +126,22 @@ class PlaybackSessionTests(unittest.TestCase):
             "media_type": "movie", "title": "No Identity", "metadata": {},
         }), "")
 
+    def test_queued_replacement_sorts_at_front_with_recent_completion(self):
+        progress = [{"item_key": "older", "updated_at": 10},
+                    {"item_key": "oldest", "updated_at": 1}]
+        queued = [{"item_key": "replacement", "updated_at": 20}]
+        rows = playback.ordered_continue_rows(progress, queued)
+        self.assertEqual([(row["item_key"], is_next) for row, is_next in rows],
+                         [("replacement", True), ("older", False), ("oldest", False)])
+
+    def test_clean_umbrella_route_precedes_captured_resume_route(self):
+        item = {"media_type": "movie", "title": "Example", "year": 2026,
+                "metadata": {"uniqueid": {"tmdb": "456"}}}
+        stale = "plugin://plugin.video.umbrella/?action=play_Item&tmdb=old"
+        route = playback.preferred_umbrella_replay_path(item, stale, stale)
+        self.assertIn("tmdb=456", route)
+        self.assertNotIn("tmdb=old", route)
+
     def test_resume_identity_repairs_invalid_player_episode_before_validation(self):
         item = {"media_type": "episode", "show_title": "The Simpsons",
                 "title": "Stale title", "season": -1, "episode": -1}

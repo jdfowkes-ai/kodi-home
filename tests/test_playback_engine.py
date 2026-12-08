@@ -142,6 +142,15 @@ class PlaybackSessionTests(unittest.TestCase):
         self.assertIn("tmdb=456", route)
         self.assertNotIn("tmdb=old", route)
 
+    def test_verified_episode_route_precedes_minimal_generated_route(self):
+        item = {"media_type": "episode", "title": "Episode", "show_title": "Example",
+                "season": 1, "episode": 2,
+                "metadata": {"series_ids": {"tmdb": "456"}, "series_year": 2026}}
+        verified = ("plugin://plugin.video.umbrella/?action=play_Item&tmdb=456"
+                    "&season=1&episode=2&meta=verified-parent")
+        self.assertEqual(playback.preferred_umbrella_replay_path(item, verified, ""),
+                         verified)
+
     def test_resume_identity_repairs_invalid_player_episode_before_validation(self):
         item = {"media_type": "episode", "show_title": "The Simpsons",
                 "title": "Stale title", "season": -1, "episode": -1}

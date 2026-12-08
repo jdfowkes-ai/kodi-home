@@ -163,7 +163,16 @@ def ordered_continue_rows(progress, queued):
 
 def preferred_umbrella_replay_path(item, verified="", stored=""):
     """Prefer one clean route over captured resolver state."""
-    return umbrella_playback_path(item) or safe_saved_replay_path(verified) or safe_saved_replay_path(stored)
+    verified = safe_saved_replay_path(verified)
+    stored = safe_saved_replay_path(stored)
+    generated = umbrella_playback_path(item)
+    # Umbrella episode routes can carry parent-series identity that its
+    # minimal play_Item form cannot reconstruct for every provider. Reuse a
+    # route verified against the exact SxxExx item when available. The
+    # redundant playback-time directory lookup remains removed.
+    if str(item.get("media_type") or "") == "episode":
+        return verified or generated or stored
+    return generated or verified or stored
 
 
 class PlaybackSession:

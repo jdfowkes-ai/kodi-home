@@ -844,8 +844,8 @@ def _movie_details(movie_id):
 
 
 def _show_details(show_id):
-    base = ["title", "year", "premiered", "plot", "genre", "art", "uniqueid",
-            "episode", "watchedepisodes"]
+    minimal = ["title", "year", "premiered", "plot", "genre", "art", "uniqueid"]
+    base = minimal + ["episode", "watchedepisodes"]
     enriched = base + ["rating", "mpaa", "studio"]
     try:
         result = _rpc(
@@ -853,10 +853,16 @@ def _show_details(show_id):
             {"tvshowid": int(show_id), "properties": enriched},
         )
     except Exception:
-        result = _rpc(
-            "VideoLibrary.GetTVShowDetails",
-            {"tvshowid": int(show_id), "properties": base},
-        )
+        try:
+            result = _rpc(
+                "VideoLibrary.GetTVShowDetails",
+                {"tvshowid": int(show_id), "properties": base},
+            )
+        except Exception:
+            result = _rpc(
+                "VideoLibrary.GetTVShowDetails",
+                {"tvshowid": int(show_id), "properties": minimal},
+            )
     return result.get("tvshowdetails")
 
 

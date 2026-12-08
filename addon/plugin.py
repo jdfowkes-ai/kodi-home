@@ -2553,26 +2553,26 @@ def _playback_diagnostics():
 
 
 def _continue_watching():
+    from resources.lib.kodihome import ordered_continue_rows
     seen = set()
     progress, queued = STORE.list_local_progress(), STORE.list_next_episodes()
     xbmc.log("Kodi Home CW: directory handle=%s progress=%d queued=%d" %
              (HANDLE, len(progress), len(queued)), xbmc.LOGINFO)
-    for next_episode, rows in ((False, progress), (True, queued)):
-        for row in rows:
-            def norm(value):
-                return " ".join(str(value or "").casefold().split())
-            if next_episode or row.get("media_type") == "episode" or row.get("show_title"):
-                if any(row.get(k) is None or int(row[k]) < 0 for k in ("season", "episode")):
-                    continue
-                identity = ("episode", norm(row.get("show_title")), row.get("season"), row.get("episode"))
-                if not identity[1] or identity[2] is None or identity[3] is None:
-                    identity = ("key", row["item_key"])
-            else:
-                identity = ("movie", norm(row.get("title")), row.get("year") or 0)
-            if identity in seen:
+    for row, next_episode in ordered_continue_rows(progress, queued):
+        def norm(value):
+            return " ".join(str(value or "").casefold().split())
+        if next_episode or row.get("media_type") == "episode" or row.get("show_title"):
+            if any(row.get(k) is None or int(row[k]) < 0 for k in ("season", "episode")):
                 continue
-            seen.add(identity)
-            _continue_item(row, next_episode=next_episode)
+            identity = ("episode", norm(row.get("show_title")), row.get("season"), row.get("episode"))
+            if not identity[1] or identity[2] is None or identity[3] is None:
+                identity = ("key", row["item_key"])
+        else:
+            identity = ("movie", norm(row.get("title")), row.get("year") or 0)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        _continue_item(row, next_episode=next_episode)
     xbmc.log("Kodi Home CW: directory handle=%s emitted=%d" % (HANDLE, len(seen)), xbmc.LOGINFO)
     home = xbmcgui.Window(10000)
     try:
@@ -2699,7 +2699,6 @@ def _refresh_umbrella_episode(row, next_episode=False):
 
 
 def _play_local(params):
-    from resources.lib.kodihome import umbrella_playback_path
     key = params.get("key", "")
     is_next = params.get("next") == "1"
     rows = STORE.list_next_episodes() if is_next else STORE.list_local_progress()
@@ -2709,9 +2708,7 @@ def _play_local(params):
         return
     if is_next:
         row = _prepare_next_episode(row)
-    if row.get("media_type") == "episode":
-        row = _refresh_umbrella_episode(row, next_episode=is_next)
-    from resources.lib.kodihome import safe_saved_replay_path
+    from resources.lib.kodihome import preferred_umbrella_replay_path, safe_saved_replay_path
     stored = safe_saved_replay_path(row.get("file_path"))
     # Only reuse a captured Umbrella route if it is a playable entry point.
     if stored.startswith("plugin://plugin.video.umbrella/"):
@@ -2720,11 +2717,10 @@ def _play_local(params):
         if action != "play_Item":
             stored = ""
     verified = safe_saved_replay_path((row.get("metadata") or {}).get("verified_umbrella_route"))
-    if row.get("media_type") == "episode" and not row.get("kodi_db_id"):
-        # Never prefer a synthesized stale episode route over parent IDs.
-        path = verified or umbrella_playback_path(row)
-    else:
-        path = verified or stored or umbrella_playback_path(row)
+    # Prefer one freshly generated minimal Umbrella route. Captured routes can
+    # contain stale resolver state that produces a failed search before
+    # Umbrella retries. Keep them only as compatibility fallbacks.
+    path = preferred_umbrella_replay_path(row, verified, stored)
     if not path:
         _notify("The next episode is recorded but its source is unavailable")
         if HANDLE >= 0:

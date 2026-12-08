@@ -152,6 +152,20 @@ def umbrella_playback_path(item):
     return "plugin://plugin.video.umbrella/?" + urlencode(params)
 
 
+def ordered_continue_rows(progress, queued):
+    """Mix progress and queued replacements in one newest-first widget order."""
+    rows = [(dict(item), False) for item in progress]
+    rows.extend((dict(item), True) for item in queued)
+    return sorted(rows, key=lambda pair: (
+        int(pair[0].get("updated_at") or 0), str(pair[0].get("item_key") or "")
+    ), reverse=True)
+
+
+def preferred_umbrella_replay_path(item, verified="", stored=""):
+    """Prefer one clean route over captured resolver state."""
+    return umbrella_playback_path(item) or safe_saved_replay_path(verified) or safe_saved_replay_path(stored)
+
+
 class PlaybackSession:
     """Count real forward playback and emit qualified durable checkpoints."""
 

@@ -804,7 +804,7 @@ def apply_poster_progress_design(skin_root: Path) -> None:
         prop = "Window(Home).Property(KodiHome.ProgressSlot.%d." % index
         movie = "[String.IsEqual(" + prop + "Type),movie) + String.IsEqual(" + item + ".DBType,movie) + String.IsEqual(" + item + ".Title," + prop + "Title)) + String.IsEqual(" + item + ".Year," + prop + "Year))]"
         episode = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,episode) + String.IsEqual(" + item + ".TVShowTitle," + prop + "Show)) + String.IsEqual(" + item + ".Season," + prop + "Season)) + String.IsEqual(" + item + ".Episode," + prop + "Episode))]"
-        series = "[String.IsEqual(" + prop + "Type),episode) + [String.IsEqual(" + item + ".DBType,tvshow) | String.IsEqual(" + item + ".DBType,season)] + String.IsEqual(" + item + ".Title," + prop + "Show)]"
+        series = "[String.IsEqual(" + prop + "Type),episode) + [String.IsEqual(" + item + ".DBType,tvshow) | String.IsEqual(" + item + ".DBType,season)] + String.IsEqual(" + item + ".Title," + prop + "Show))]"
         match = "[" + movie + " | " + episode + " | " + series + "]"
         slot_controls.append("""
             <control type="progress">

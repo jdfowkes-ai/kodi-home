@@ -490,6 +490,7 @@ def main():
     )
     worker.start()
     next_metadata_refresh = time.monotonic() + 90
+    next_continue_refresh = time.monotonic() + 20
     previous = ""
     away = False
     widget_revisions = {}
@@ -669,6 +670,10 @@ def main():
                 home.clearProperty("KodiHome.SpotlightWatchlistLabel")
                 home.clearProperty("KodiHome.SpotlightWatchlistIcon")
                 spotlight_signature = None
+
+        if time.monotonic() >= next_continue_refresh and not xbmc.Player().isPlaying():
+            next_continue_refresh = time.monotonic() + 300
+            xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_continue_metadata)")
 
         if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
             next_metadata_refresh = time.monotonic() + 3600

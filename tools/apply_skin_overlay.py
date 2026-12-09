@@ -357,7 +357,7 @@ def apply_kodi_favourites_refresh_overlay(skin_root: Path) -> None:
                 <nested />'''
     replacement = marker + '''
                 <!-- Refresh only a dirty launcher group, without moving focus. -->
-                <onfocus condition="!String.IsEmpty(Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)) + String.IsEqual(Window(Home).Property(KodiHome.LauncherDirty.$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]),true)">RunPlugin(plugin://plugin.video.kodihome/?action=refresh_launcher&amp;group_id=$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]&amp;control=$PARAM[id])</onfocus>
+                <onfocus condition="!String.IsEmpty(Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup))">RunPlugin(plugin://plugin.video.kodihome/?action=refresh_launcher&amp;group_id=$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]&amp;control=$PARAM[id])</onfocus>
 '''
     list_core = source.find('    <include name="List_Core">')
     marker_at = source.find(marker, list_core)

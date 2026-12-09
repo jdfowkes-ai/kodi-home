@@ -697,6 +697,9 @@ def _folder(label, target, art=None):
     xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=True)
 
 
+_SERIES_COUNT_SNAPSHOT = None
+
+
 def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None, imdb_rating=None):
     item = xbmcgui.ListItem(label=label)
     info = dict(info)
@@ -714,7 +717,10 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     from datetime import date
     properties = dict(properties or {})
     if info.get("mediatype") == "tvshow" and not properties.get("KodiHome.HistoryRemaining"):
-        remaining = STORE.get_series_episode_count(info.get("title") or label)
+        global _SERIES_COUNT_SNAPSHOT
+        if _SERIES_COUNT_SNAPSHOT is None:
+            _SERIES_COUNT_SNAPSHOT = STORE.list_series_episode_counts()
+        remaining = _SERIES_COUNT_SNAPSHOT.get(_normalise_identity(info.get("title") or label))
         if remaining is not None:
             properties["KodiHome.HistoryRemaining"] = str(remaining)
     if resume is None and local and not local.get("watched"):

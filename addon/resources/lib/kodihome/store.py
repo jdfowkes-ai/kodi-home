@@ -866,6 +866,14 @@ class LocalStore:
             """, (key, title, count, time.time_ns()))
             return cursor.rowcount > 0
 
+    def list_series_episode_counts(self):
+        """Read a consistent snapshot of cached counts for directory rendering."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT title_key, unwatched_count FROM series_episode_counts"
+            ).fetchall()
+        return {row[0]: int(row[1]) for row in rows}
+
     def get_series_episode_count(self, show_title, max_age_seconds=None):
         key = " ".join(str(show_title or "").split()).casefold()
         if not key:

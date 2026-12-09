@@ -3036,14 +3036,7 @@ def _watchlist_items(bucket):
     for row in STORE.list_watchlist(bucket=bucket):
         metadata = dict(row.get("metadata") or {})
         dbid = int(row.get("kodi_db_id") or 0)
-        if dbid > 0:
-            try:
-                details = (_show_details(dbid) if row["media_type"] == "tvshow" else _movie_details(dbid)) or {}
-                for field in ("plot", "genre", "rating", "mpaa", "runtime", "studio", "art", "uniqueid"):
-                    if not metadata.get(field) and details.get(field):
-                        metadata[field] = details[field]
-            except Exception:
-                pass
+        # Saved metadata is enriched by the scheduled watchlist refresh.
         from resources.lib.kodihome.store import _release_date_value
         premiere = _release_date_value(row.get("release_date"))
         info = {

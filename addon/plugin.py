@@ -700,6 +700,13 @@ def _folder(label, target, art=None):
 _SERIES_COUNT_SNAPSHOT = None
 
 
+def _cached_series_count(title):
+    global _SERIES_COUNT_SNAPSHOT
+    if _SERIES_COUNT_SNAPSHOT is None:
+        _SERIES_COUNT_SNAPSHOT = STORE.list_series_episode_counts()
+    return _SERIES_COUNT_SNAPSHOT.get(_normalise_identity(title))
+
+
 def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None, imdb_rating=None):
     item = xbmcgui.ListItem(label=label)
     info = dict(info)
@@ -717,10 +724,7 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     from datetime import date
     properties = dict(properties or {})
     if info.get("mediatype") == "tvshow" and not properties.get("KodiHome.HistoryRemaining"):
-        global _SERIES_COUNT_SNAPSHOT
-        if _SERIES_COUNT_SNAPSHOT is None:
-            _SERIES_COUNT_SNAPSHOT = STORE.list_series_episode_counts()
-        remaining = _SERIES_COUNT_SNAPSHOT.get(_normalise_identity(info.get("title") or label))
+        remaining = _cached_series_count(info.get("title") or label)
         if remaining is not None:
             properties["KodiHome.HistoryRemaining"] = str(remaining)
     if resume is None and local and not local.get("watched"):
@@ -2478,11 +2482,11 @@ def _decode_row(row):
 def _history_remaining_episodes(row, cached_only=False):
     """Count released episodes after Kodi Home's own completed position."""
     show = row.get("show_title") or ""
+    if cached_only:
+        return _cached_series_count(show)
     anchor = STORE.get_series_progress_anchor(show)
     if not anchor:
         return None
-    if cached_only:
-        return STORE.get_series_episode_count(show)
     cutoff, include_current = anchor[:2], anchor[2]
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:

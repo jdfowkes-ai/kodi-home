@@ -349,7 +349,11 @@ class LocalStore:
                 # v12 briefly cached providers' whole-catalogue unwatched
                 # totals. They are not Kodi Home watch-history counts.
                 connection.execute("DELETE FROM series_episode_counts")
-            connection.execute("PRAGMA user_version = 13")
+            if schema_version == 13:
+                # Counts based on the highest episode omit earlier unwatched episodes.
+                connection.execute("DELETE FROM series_episode_counts")
+            if schema_version < 14:
+                connection.execute("PRAGMA user_version = 14")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.

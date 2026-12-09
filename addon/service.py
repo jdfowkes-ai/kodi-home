@@ -526,18 +526,25 @@ def main():
                     elif kind == "movie" and title:
                         progress_identity_index.setdefault(("movie", title, str(entry.get("year") or "")), entry)
                 rows = all_rows[:64]
+                seen_active_shows = set()
+                series_counts = {}
                 for index in range(64):
                     prefix = "KodiHome.ProgressSlot.%d." % index
                     row = rows[index] if index < len(rows) else {}
                     duration = float(row.get("duration_seconds") or 0)
                     position = float(row.get("position_seconds") or 0)
                     percent = min(100, max(0, int(position * 100 / duration))) if duration > 0 else 0
-                    fields = {"Type": row.get("media_type"), "Title": row.get("title"),
+                    show_key = str(row.get("show_title") or "").strip().casefold()
+                    latest = bool(row.get("media_type") == "episode" and row.get("state") == "in_progress" and show_key and show_key not in seen_active_shows)
+                    if latest:
+                        seen_active_shows.add(show_key)
+                    if row.get("media_type") == "episode" and show_key not in series_counts:
+                        series_counts[show_key] = spotlight_store.get_series_episode_count(row.get("show_title"))
+                    fields = {"LatestSeries": "true" if latest else None, "Type": row.get("media_type"), "Title": row.get("title"),
                               "Show": row.get("show_title"), "Year": row.get("year"),
                               "Season": row.get("season"), "Episode": row.get("episode"),
                               "State": row.get("state"), "Percent": percent if row else None,
-                              "Remaining": spotlight_store.get_series_episode_count(
-                                  row.get("show_title")) if row.get("media_type") == "episode" else None}
+                              "Remaining": series_counts.get(show_key) if row.get("media_type") == "episode" else None}
                     for field, value in fields.items():
                         if value is None:
                             home.clearProperty(prefix + field)

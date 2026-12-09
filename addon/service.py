@@ -673,11 +673,23 @@ def main():
                 home.clearProperty("KodiHome.SpotlightWatchlistIcon")
                 spotlight_signature = None
 
-        if time.monotonic() >= next_continue_refresh and not xbmc.Player().isPlaying():
+        # Defer scheduled maintenance during active navigation or widget loading.
+        maintenance_due = time.monotonic() >= min(next_continue_refresh, next_metadata_refresh)
+        maintenance_ready = (maintenance_due and not xbmc.Player().isPlaying()
+                             and xbmc.getGlobalIdleTime() >= 10
+                             and not xbmc.getCondVisibility("Window.IsActive(busydialog) | Window.IsActive(contextmenu) | Window.IsActive(selectdialog)"))
+        if maintenance_ready:
+            maintenance_controls = (301, *range(501, 511))
+            focused_control = home.getProperty("KodiHome.FocusedWidget")
+            if focused_control.isdigit():
+                maintenance_controls += (int(focused_control),)
+            maintenance_ready = not any(xbmc.getCondVisibility("Container(%d).IsUpdating" % control)
+                                        for control in maintenance_controls)
+        if maintenance_ready and time.monotonic() >= next_continue_refresh:
             next_continue_refresh = time.monotonic() + 300
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_continue_metadata)")
 
-        if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
+        elif maintenance_ready and time.monotonic() >= next_metadata_refresh:
             next_metadata_refresh = time.monotonic() + 3600
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")
 

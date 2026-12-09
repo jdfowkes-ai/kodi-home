@@ -725,10 +725,21 @@ def main():
             for widget in controls:
                 key = "KodiHome.ProgressWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
-                enriched = ("plugin://plugin.video.kodihome/" in path and
-                            any("action=" + action in path for action in ("progress_widget", "watchlist_items", "watchlist_show", "library_items", "library_entry", "continue_watching")))
-                if enriched and revision and home.getProperty(key) != revision and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
-                    home.setProperty(key, revision)
+                # Control IDs are reused across hubs and source configurations.
+                # Include the actual source and window in the refresh token.
+                from urllib.parse import urlsplit, parse_qs
+                from hashlib import sha256
+                source = urlsplit(path)
+                action = parse_qs(source.query).get("action", [""])[0]
+                enriched = (source.scheme == "plugin" and source.netloc == "plugin.video.kodihome" and
+                            action in ("progress_widget", "watchlist_items", "watchlist_show", "library_items", "library_entry", "continue_watching"))
+                if xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
+                    continue
+                if enriched and revision:
+                    source_id = sha256(("%s:%s" % (active_window, path)).encode("utf-8")).hexdigest()
+                    token = "%s:%s" % (revision, source_id)
+                    if home.getProperty(key) != token:
+                        home.setProperty(key, token)
                 elif path and not enriched and home.getProperty(key):
                     home.clearProperty(key)
         # Position resets are scoped to the actual hub window and control.

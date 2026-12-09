@@ -2102,16 +2102,39 @@ def _progress_widget(params):
         _notify("Invalid app content feed")
         _finish()
         return
+    # Reuse recent external feed metadata for playback-only refreshes.
+    # Manual refreshes and native library queries always fetch live data.
+    cache_key = "KodiHome.FeedCache." + hashlib.sha256(path.encode("utf-8")).hexdigest()
+    home = xbmcgui.Window(10000)
+    rows = None
+    manual = str(params.get("khrefresh") or "")
+    if path.startswith("plugin://") and params.get("khprogress"):
+        try:
+            cached = json.loads(home.getProperty(cache_key) or "{}")
+            if cached.get("manual") == manual and 0 <= time.time() - cached.get("time", 0) < 120:
+                rows = cached.get("rows")
+                if not isinstance(rows, list):
+                    rows = None
+        except (ValueError, TypeError):
+            rows = None
     try:
-        rows = _rpc("Files.GetDirectory", {
-            "directory": path,
-            "media": "video",
-            "properties": [
-                "title", "thumbnail", "art", "plot", "year",
-                "genre", "rating", "runtime", "season", "episode",
-                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
-            ],
-            }).get("files", [])
+        if rows is None:
+            rows = _rpc("Files.GetDirectory", {
+                "directory": path,
+                "media": "video",
+                "properties": [
+                    "title", "thumbnail", "art", "plot", "year",
+                    "genre", "rating", "runtime", "season", "episode",
+                    "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
+                ],
+                }).get("files", [])
+            if path.startswith("plugin://") and rows:
+                try:
+                    payload = json.dumps({"time": time.time(), "manual": manual, "rows": rows})
+                    if len(payload) <= 262144:
+                        home.setProperty(cache_key, payload)
+                except (ValueError, TypeError):
+                    pass
     except Exception as exc:
         xbmc.log("Kodi Home: app feed listing failed: %s" % exc, xbmc.LOGWARNING)
         _notify("Couldn't load this app's feed")

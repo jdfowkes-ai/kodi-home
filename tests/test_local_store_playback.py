@@ -113,6 +113,19 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.store.save_playback(self.item(2), 100, 100, completed=True)
         self.assertEqual(self.store.get_series_watch_position(" example "), (1, 4))
 
+    def test_series_progress_anchor_includes_started_episode(self):
+        self.assertIsNone(self.store.get_series_progress_anchor("Example"))
+        self.store.save_playback(self.item(4), 40, 100)
+        self.assertEqual(self.store.get_series_progress_anchor("Example"), (1, 4, True))
+        self.store.save_playback(self.item(4), 100, 100, completed=True)
+        self.assertEqual(self.store.get_series_progress_anchor("Example"), (1, 4, False))
+
+    def test_series_count_cache_can_expire_and_clear(self):
+        self.store.save_series_episode_count("Example", 3)
+        self.assertEqual(self.store.get_series_episode_count("Example", 60), 3)
+        self.store.clear_series_episode_count("Example")
+        self.assertIsNone(self.store.get_series_episode_count("Example"))
+
 
 if __name__ == "__main__":
     unittest.main()

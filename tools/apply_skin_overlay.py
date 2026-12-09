@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.104"
+CUSTOM_ADDON_VERSION = "0.5.105"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -798,6 +798,31 @@ def apply_poster_progress_design(skin_root: Path) -> None:
     b = block.index('                <!-- Watched -->', a)
     block = block[:a] + block[b:]
     marker = '        <definition>'
+    slot_controls = []
+    item = "$PARAM[listitem]"
+    for index in range(64):
+        prop = "Window(Home).Property(KodiHome.ProgressSlot.%d." % index
+        movie = "[String.IsEqual(" + prop + "Type),movie) + String.IsEqual(" + item + ".DBType,movie) + String.IsEqual(" + item + ".Title," + prop + "Title) + String.IsEqual(" + item + ".Year," + prop + "Year)]"
+        episode = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,episode) + String.IsEqual(" + item + ".TVShowTitle," + prop + "Show) + String.IsEqual(" + item + ".Season," + prop + "Season) + String.IsEqual(" + item + ".Episode," + prop + "Episode)]"
+        series = "[String.IsEqual(" + prop + "Type),episode) + [String.IsEqual(" + item + ".DBType,tvshow) | String.IsEqual(" + item + ".DBType,season)] + String.IsEqual(" + item + ".Title," + prop + "Show)]"
+        match = "[" + movie + " | " + episode + " | " + series + "]"
+        slot_controls.append("""
+            <control type="progress">
+                <left>12</left><right>12</right><bottom>10</bottom><height>8</height>
+                <texturebg colordiffuse="main_fg_30" border="12,0,12,0">progress/progress-nib.png</texturebg>
+                <include content="Texture_Progress_Mid"><param name="colordiffuse">main_fg_90</param></include>
+                <info>%(prop)sPercent)</info>
+                <visible>String.IsEmpty(%(item)s.Property(KodiHome.ProgressPercent)) + %(match)s + String.IsEqual(%(prop)sState),in_progress) + Integer.IsGreater(%(prop)sPercent),0) + Integer.IsLess(%(prop)sPercent),100)</visible>
+            </control>
+            <control type="group">
+                <right>12</right><top>12</top><width>62</width><height>48</height>
+                <visible>String.IsEmpty(%(item)s.Property(KodiHome.HistoryRemaining)) + %(series)s + Integer.IsGreater(%(prop)sRemaining),0)</visible>
+                <control type="image"><left>8</left><top>0</top><width>54</width><height>38</height><texture colordiffuse="ff8096aa" border="8">progress/progress-nib.png</texture></control>
+                <control type="image"><left>4</left><top>5</top><width>54</width><height>38</height><texture colordiffuse="ffbdcbd6" border="8">progress/progress-nib.png</texture></control>
+                <control type="image"><left>0</left><top>10</top><width>54</width><height>38</height><texture colordiffuse="ffffffff" border="8">progress/progress-nib.png</texture></control>
+                <control type="label"><left>0</left><top>10</top><width>54</width><height>38</height><font>font_hint_bold</font><align>center</align><aligny>center</aligny><textcolor>ff182b40</textcolor><label>$INFO[%(prop)sRemaining),+]</label></control>
+            </control>
+""" % {"prop": prop, "item": item, "match": match, "series": series})
     addition = """
             <control type="progress">
                 <left>12</left><right>12</right><bottom>10</bottom><height>8</height>
@@ -821,11 +846,40 @@ def apply_poster_progress_design(skin_root: Path) -> None:
                 <control type="image"><left>0</left><top>10</top><width>54</width><height>38</height><texture colordiffuse="ffffffff" border="8">progress/progress-nib.png</texture></control>
                 <control type="label"><left>0</left><top>10</top><width>54</width><height>38</height><font>font_hint_bold</font><align>center</align><aligny>center</aligny><textcolor>ff182b40</textcolor><label>$INFO[$PARAM[listitem].Property(KodiHome.HistoryRemaining),+]</label></control>
             </control>
-"""
+""" + "".join(slot_controls)
     block = block.replace(marker, marker + addition, 1)
     # Do not display the old circular backing solely for progress or counts.
     block = block.replace('<param name="listitem">$PARAM[listitem]</param>\n                </include>\n\n                <!-- Focused Item -->', '<param name="listitem">$PARAM[listitem]</param>\n                </include>\n                <visible>false</visible>\n\n                <!-- Focused Item -->', 1)
     source = source[:start] + block + source[end:]
+    ET.fromstring(source)
+    path.write_text(source, encoding="utf-8")
+
+
+def apply_umbrella_stream_switch(skin_root: Path) -> None:
+    """Add an OSD source button for reselecting the active Umbrella stream."""
+    path = skin_root / "1080i/VideoOSD.xml"
+    source = path.read_text(encoding="utf-8")
+    marker = "                        <!-- Button 8 -->"
+    if source.count(marker) != 1:
+        raise RuntimeError("Unexpected Video OSD button layout")
+    button = """                        <!-- Kodi Home Umbrella source selector -->
+                        <control type="button" id="6010">
+                            <include>Defs_OSD_Button</include>
+                            <label>STREAM</label>
+                            <visible>Player.HasVideo + System.HasAddon(plugin.video.umbrella)</visible>
+                            <onclick>CancelAlarm(osd_timeout,true)</onclick>
+                            <onclick>RunPlugin(plugin://plugin.video.kodihome/?action=switch_stream)</onclick>
+                            <onup>RunPlugin(plugin://plugin.video.kodihome/?action=switch_stream)</onup>
+                        </control>
+                        <include content="OSD_Button_Icon_Overlay">
+                            <param name="icon">special://skin/extras/icons/stream-video.png</param>
+                            <param name="id">6010</param>
+                            <param name="groupid">6110</param>
+                            <param name="itemgap">osd_itemgap</param>
+                        </include>
+
+"""
+    source = source.replace(marker, button + marker)
     ET.fromstring(source)
     path.write_text(source, encoding="utf-8")
 
@@ -857,6 +911,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_native_apps_spotlight(skin_root)
     apply_home_transition_overlay(skin_root)
     apply_poster_progress_design(skin_root)
+    apply_umbrella_stream_switch(skin_root)
     # Prefer explicit date formatting supplied by TMDbHelper.
     labels_path = skin_root / "1080i" / "Includes_Labels.xml"
     labels = labels_path.read_text(encoding="utf-8")

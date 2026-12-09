@@ -10,7 +10,7 @@ import re
 import sys
 import time
 from datetime import date
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse, urlunparse
 
 import xbmc
 import xbmcaddon
@@ -2422,9 +2422,13 @@ def _decode_row(row):
 def _history_remaining_episodes(row):
     """Count released episodes after Kodi Home's own completed position."""
     show = row.get("show_title") or ""
-    cutoff = STORE.get_series_watch_position(show)
-    if not cutoff:
+    anchor = STORE.get_series_progress_anchor(show)
+    if not anchor:
         return None
+    cutoff, include_current = anchor[:2], anchor[2]
+    cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
+    if cached is not None:
+        return cached
     metadata = row.get("metadata") or {}
     ids = metadata.get("series_ids") or metadata.get("uniqueid") or {}
     tmdb_id = str(ids.get("tmdb") or "")
@@ -2454,9 +2458,12 @@ def _history_remaining_episodes(row):
                 coordinate = (int(episode.get("season") or season),
                               int(episode.get("episode") or 0))
                 premiered = str(episode.get("premiered") or "")[:10]
-                if coordinate > cutoff and premiered and premiered <= today:
+                if (coordinate > cutoff or (include_current and coordinate == cutoff)) and premiered and premiered <= today:
                     remaining += 1
+        previous = STORE.get_series_episode_count(show)
         STORE.save_series_episode_count(show, remaining)
+        if previous != remaining:
+            xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
         return remaining
     except Exception as exc:
         xbmc.log("Kodi Home: history remaining count failed for %s: %s" % (show, exc),
@@ -2790,6 +2797,57 @@ def _play_local(params):
     # Resolver-backed streams use the service resume request only.
     # Avoid combining StartOffset with a second player seek during startup.
     _play(path, info, row.get("art"), 0 if path.startswith("plugin://") else start)
+
+
+def _switch_stream():
+    """Re-open Umbrella's source chooser for the item currently playing."""
+    show = xbmc.getInfoLabel("VideoPlayer.TVShowTitle").strip()
+    title = xbmc.getInfoLabel("VideoPlayer.Title").strip()
+    season = xbmc.getInfoLabel("VideoPlayer.Season").strip()
+    episode = xbmc.getInfoLabel("VideoPlayer.Episode").strip()
+    year = xbmc.getInfoLabel("VideoPlayer.Year").strip()
+    row = None
+    for value in STORE.list_widget_playback():
+        if show and value.get("media_type") == "episode":
+            if (str(value.get("show_title") or "").casefold() == show.casefold()
+                    and str(value.get("season") or "") == season
+                    and str(value.get("episode") or "") == episode):
+                row = _decode_row(value)
+                break
+        elif not show and value.get("media_type") == "movie":
+            if (str(value.get("title") or "").casefold() == title.casefold()
+                    and (not year or str(value.get("year") or "") == year)):
+                row = _decode_row(value)
+                break
+    if not row:
+        _notify("This playing item is not yet in Kodi Home history")
+        return
+    from resources.lib.kodihome import preferred_umbrella_replay_path, safe_saved_replay_path
+    stored = safe_saved_replay_path(row.get("file_path"))
+    verified = safe_saved_replay_path((row.get("metadata") or {}).get("verified_umbrella_route"))
+    path = preferred_umbrella_replay_path(row, verified, stored)
+    if not path.startswith("plugin://plugin.video.umbrella/"):
+        _notify("Umbrella source selection is unavailable for this item")
+        return
+    parsed = urlparse(path)
+    query = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    query.update({"action": "play_Item", "rescrape": "true", "select": "0"})
+    path = urlunparse(parsed._replace(query=urlencode(query)))
+    try:
+        active = _rpc("Player.GetActivePlayers")[0]["playerid"]
+        current = _rpc("Player.GetProperties", {
+            "playerid": active, "properties": ["time"]
+        }).get("time", {})
+        seconds = int(current.get("hours", 0)) * 3600 + int(current.get("minutes", 0)) * 60 + int(current.get("seconds", 0))
+    except Exception:
+        seconds = int(float(row.get("position_seconds") or 0))
+    xbmcgui.Window(10000).setProperty("KodiHome.ResumeRequest", json.dumps({
+        "key": row["item_key"], "seconds": seconds, "expires": time.time() + 180,
+        "checkpoint_on_stop": True,
+        "identity": {k: row.get(k) for k in ("media_type", "title", "show_title", "season",
+                                                "episode", "year", "kodi_db_id", "art", "metadata")},
+    }))
+    xbmc.executebuiltin("PlayMedia(%s)" % path)
 
 
 def _hide_continue(params):
@@ -3329,6 +3387,8 @@ def main():
         _series_progress(params.get("show", ""))
     elif action == "play_local":
         _play_local(params)
+    elif action == "switch_stream":
+        _switch_stream()
     elif action == "hide_continue":
         _hide_continue(params)
     elif action == "apps":

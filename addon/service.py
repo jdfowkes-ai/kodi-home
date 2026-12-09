@@ -726,7 +726,9 @@ def main():
                         if old_window == window_id:
                             position = xbmc.getInfoLabel("Container(%d).CurrentItem" % old_control)
                             if position.isdigit() and int(position) > 1:
-                                xbmc.executebuiltin("Control.Move(%d,%d)" % (old_control, 1 - int(position)))
+                                # Kodi ignores Control.Move for an unfocused list.
+                                # Reset it safely when that row next receives focus.
+                                pending_resets[(old_window, old_control)] = now
                     previous_widget = current_widget
                 if window_id == 10000:
                     for widget in range(501, 511):

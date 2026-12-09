@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.105"
+CUSTOM_ADDON_VERSION = "0.5.106"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -521,9 +521,9 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<control type="group"><top>105</top><left>80</left><width>1050</width>'
         '<visible>[' + active + '] + !$EXP[Exp_InfoDialogs]</visible>'
         '<control type="image"><width>520</width><height>125</height><aspectratio align="left">keep</aspectratio>'
-        '<texture>$INFO[Container(301).ListItem.Art(clearlogo)]</texture></control>'
+        '<texture>$VAR[Image_Clearlogo_Title]</texture></control>'
         '<control type="label"><width>1050</width><height>100</height><font>font_main_bold</font>'
-        '<visible>String.IsEmpty(Container(301).ListItem.Art(clearlogo))</visible>'
+        '<visible>!$EXP[Image_Clearlogo_Title_IsVisible_Expression]</visible>'
         '<label>$INFO[Container(301).ListItem.Title]</label></control>'
         '<control type="group"><top>135</top>'
         '<include content="Info_Line"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="colordiffuse">main_fg</param><param name="visible">true</param></include></control>'
@@ -840,7 +840,7 @@ def apply_poster_progress_design(skin_root: Path) -> None:
             </control>
             <control type="group">
                 <right>12</right><top>12</top><width>62</width><height>48</height>
-                <visible>!Skin.HasSetting(Indicator.DisableEpisodes) + Integer.IsGreater($PARAM[listitem].Property(KodiHome.HistoryRemaining),0) + [String.IsEqual($PARAM[listitem].DBType,tvshow) | String.IsEqual($PARAM[listitem].DBType,season) | String.IsEqual($PARAM[listitem].Property(KodiHome.NextEpisode),true)]</visible>
+                <visible>!Skin.HasSetting(Indicator.DisableEpisodes) + Integer.IsGreater($PARAM[listitem].Property(KodiHome.HistoryRemaining),0)</visible>
                 <control type="image"><left>8</left><top>0</top><width>54</width><height>38</height><texture colordiffuse="ff8096aa" border="8">progress/progress-nib.png</texture></control>
                 <control type="image"><left>4</left><top>5</top><width>54</width><height>38</height><texture colordiffuse="ffbdcbd6" border="8">progress/progress-nib.png</texture></control>
                 <control type="image"><left>0</left><top>10</top><width>54</width><height>38</height><texture colordiffuse="ffffffff" border="8">progress/progress-nib.png</texture></control>
@@ -865,14 +865,13 @@ def apply_umbrella_stream_switch(skin_root: Path) -> None:
     button = """                        <!-- Kodi Home Umbrella source selector -->
                         <control type="button" id="6010">
                             <include>Defs_OSD_Button</include>
-                            <label>STREAM</label>
                             <visible>Player.HasVideo + System.HasAddon(plugin.video.umbrella)</visible>
                             <onclick>CancelAlarm(osd_timeout,true)</onclick>
                             <onclick>RunPlugin(plugin://plugin.video.kodihome/?action=switch_stream)</onclick>
                             <onup>RunPlugin(plugin://plugin.video.kodihome/?action=switch_stream)</onup>
                         </control>
                         <include content="OSD_Button_Icon_Overlay">
-                            <param name="icon">special://skin/extras/icons/stream-video.png</param>
+                            <param name="icon">special://skin/extras/icons/server.png</param>
                             <param name="id">6010</param>
                             <param name="groupid">6110</param>
                             <param name="itemgap">osd_itemgap</param>

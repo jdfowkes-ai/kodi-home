@@ -866,7 +866,7 @@ class LocalStore:
                     show_title=excluded.show_title,
                     unwatched_count=excluded.unwatched_count,
                     updated_at=excluded.updated_at
-                WHERE series_episode_counts.unwatched_count<>excluded.unwatched_count
+
             """, (key, title, count, time.time_ns()))
             return cursor.rowcount > 0
 

@@ -349,7 +349,11 @@ class LocalStore:
                 # v12 briefly cached providers' whole-catalogue unwatched
                 # totals. They are not Kodi Home watch-history counts.
                 connection.execute("DELETE FROM series_episode_counts")
-            connection.execute("PRAGMA user_version = 13")
+            if schema_version == 13:
+                # Counts based on the highest episode omit earlier unwatched episodes.
+                connection.execute("DELETE FROM series_episode_counts")
+            if schema_version < 14:
+                connection.execute("PRAGMA user_version = 14")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.
@@ -854,7 +858,8 @@ class LocalStore:
             return False
         key = title.casefold()
         with self._connection() as connection:
-            cursor = connection.execute("""
+            previous = connection.execute("SELECT unwatched_count FROM series_episode_counts WHERE title_key=?", (key,)).fetchone()
+            connection.execute("""
                 INSERT INTO series_episode_counts
                     (title_key, show_title, unwatched_count, updated_at)
                 VALUES (?, ?, ?, ?)
@@ -862,9 +867,17 @@ class LocalStore:
                     show_title=excluded.show_title,
                     unwatched_count=excluded.unwatched_count,
                     updated_at=excluded.updated_at
-                WHERE series_episode_counts.unwatched_count<>excluded.unwatched_count
+
             """, (key, title, count, time.time_ns()))
-            return cursor.rowcount > 0
+            return previous is None or int(previous[0]) != count
+
+    def list_series_episode_counts(self):
+        """Read a consistent snapshot of cached counts for directory rendering."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT title_key, unwatched_count FROM series_episode_counts"
+            ).fetchall()
+        return {row[0]: int(row[1]) for row in rows}
 
     def get_series_episode_count(self, show_title, max_age_seconds=None):
         key = " ".join(str(show_title or "").split()).casefold()
@@ -901,6 +914,20 @@ class LocalStore:
                 LIMIT 1
             """, (title,)).fetchone()
         return (int(row[0]), int(row[1]), row[2] == "in_progress") if row else None
+
+    def list_completed_episode_coordinates(self, show_title):
+        title = " ".join(str(show_title or "").split())
+        with self._connection() as connection:
+            rows = connection.execute("""
+                SELECT season, episode FROM watched_history
+                WHERE media_type='episode' AND season>0 AND episode>0
+                  AND lower(trim(show_title))=lower(trim(?))
+                UNION
+                SELECT season, episode FROM playback_progress
+                WHERE media_type='episode' AND season>0 AND episode>0
+                  AND state='completed' AND lower(trim(show_title))=lower(trim(?))
+            """, (title, title)).fetchall()
+        return {(int(row[0]), int(row[1])) for row in rows}
 
     def get_series_watch_position(self, show_title):
         """Highest regular episode completed in Kodi Home's own history."""

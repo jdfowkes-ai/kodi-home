@@ -489,11 +489,13 @@ def main():
         daemon=True,
     )
     worker.start()
-    next_metadata_refresh = time.monotonic() + 90
-    next_continue_refresh = time.monotonic() + 20
+    # Give foreground widget requests a startup window before metadata maintenance.
+    next_metadata_refresh = time.monotonic() + 240
+    next_continue_refresh = time.monotonic() + 120
     previous = ""
     away = False
     widget_revisions = {}
+    playback_source_cache = {}
     from resources.lib.kodihome import LocalStore
     spotlight_store = LocalStore(ADDON)
     playback_engine = _PlaybackEngine(spotlight_store)
@@ -671,11 +673,23 @@ def main():
                 home.clearProperty("KodiHome.SpotlightWatchlistIcon")
                 spotlight_signature = None
 
-        if time.monotonic() >= next_continue_refresh and not xbmc.Player().isPlaying():
+        # Defer scheduled maintenance during active navigation or widget loading.
+        maintenance_due = time.monotonic() >= min(next_continue_refresh, next_metadata_refresh)
+        maintenance_ready = (maintenance_due and not xbmc.Player().isPlaying()
+                             and xbmc.getGlobalIdleTime() >= 10
+                             and not xbmc.getCondVisibility("Window.IsActive(busydialog) | Window.IsActive(contextmenu) | Window.IsActive(selectdialog)"))
+        if maintenance_ready:
+            maintenance_controls = (301, *range(501, 511))
+            focused_control = home.getProperty("KodiHome.FocusedWidget")
+            if focused_control.isdigit():
+                maintenance_controls += (int(focused_control),)
+            maintenance_ready = not any(xbmc.getCondVisibility("Container(%d).IsUpdating" % control)
+                                        for control in maintenance_controls)
+        if maintenance_ready and time.monotonic() >= next_continue_refresh:
             next_continue_refresh = time.monotonic() + 300
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_continue_metadata)")
 
-        if time.monotonic() >= next_metadata_refresh and not xbmc.Player().isPlaying():
+        elif maintenance_ready and time.monotonic() >= next_metadata_refresh:
             next_metadata_refresh = time.monotonic() + 3600
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")
 
@@ -706,18 +720,52 @@ def main():
                         home.setProperty(key, revision)
                 elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
+        # Discover additional widgets through the shared skin focus registration.
+        active_window = xbmcgui.getCurrentWindowId()
+        registered_widget = home.getProperty("KodiHome.FocusedWidget")
+        registered_control = int(registered_widget) if registered_widget.isdigit() else 0
+        dynamic_widget = (
+            registered_control > 0
+            and xbmc.getCondVisibility("Control.HasFocus(%d)" % registered_control)
+            and bool(xbmc.getInfoLabel("Container(%d).FolderPath" % registered_control))
+        )
         # Refresh only enriched video widgets, once per playback revision, at rest.
-        if (xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119) and not xbmc.Player().isPlaying():
+        if (active_window == 10000 or 11101 <= active_window <= 11119 or dynamic_widget) and not xbmc.Player().isPlaying():
             revision = home.getProperty("KodiHome.PlaybackRevision")
-            for widget in (301, *range(501, 511)):
+            controls = (301, *range(501, 511))
+            if dynamic_widget and registered_control not in controls:
+                controls += (registered_control,)
+            for widget in controls:
                 key = "KodiHome.ProgressWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
-                enriched = ("plugin://plugin.video.kodihome/" in path and
-                            any("action=" + action in path for action in ("progress_widget", "watchlist_items", "watchlist_show", "library_items", "library_entry", "continue_watching")))
-                if enriched and revision and home.getProperty(key) != revision and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
-                    home.setProperty(key, revision)
+                # Skip repeat calculations only while the observed source and
+                # published property are unchanged. Loading sources are retried.
+                observed = (active_window, path, revision, home.getProperty(key))
+                if playback_source_cache.get(widget) == observed:
+                    continue
+                # Control IDs are reused across hubs and source configurations.
+                # Track windows in the observation cache; share tokens for identical sources.
+                from urllib.parse import urlsplit, parse_qs
+                from hashlib import sha256
+                source = urlsplit(path)
+                action = parse_qs(source.query).get("action", [""])[0]
+                enriched = (source.scheme == "plugin" and source.netloc == "plugin.video.kodihome" and
+                            action in ("progress_widget", "watchlist_items", "watchlist_show", "library_items", "library_entry", "continue_watching"))
+                if xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
+                    continue
+                if enriched and revision:
+                    # FolderPath can contain the skin's own refresh parameters.
+                    # Exclude them so updating a token cannot trigger another update.
+                    from urllib.parse import parse_qsl
+                    source_params = sorted((name, value) for name, value in parse_qsl(source.query, keep_blank_values=True)
+                                           if name not in ("khprogress", "khrefresh", "revision"))
+                    source_id = sha256(repr((source.scheme, source.netloc, source.path, source_params)).encode("utf-8")).hexdigest()
+                    token = "%s:%s" % (revision, source_id)
+                    if home.getProperty(key) != token:
+                        home.setProperty(key, token)
                 elif path and not enriched and home.getProperty(key):
                     home.clearProperty(key)
+                playback_source_cache[widget] = (active_window, path, revision, home.getProperty(key))
         # Position resets are scoped to the actual hub window and control.
         window_id = xbmcgui.getCurrentWindowId()
         if window_id == 10000 or 11101 <= window_id <= 11119:

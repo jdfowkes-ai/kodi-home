@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.109"
+CUSTOM_ADDON_VERSION = "0.5.110"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -948,7 +948,7 @@ def apply_overlay(skin_root: Path) -> None:
                 continue
             label = payload[6:].split(",", 1)[0]
             condition = value.get("condition", "")
-            missing = f"[String.IsEqual({label},Apple TV) | String.IsEqual({label},Topic Studios)]"
+            missing = f"[String.IsEqual({label},Apple TV) | String.IsEqual({label},Topic Studios) | String.IsEqual({label},Lucasfilm)]"
             fallback = ET.Element("value", {"condition": (condition + " + " if condition else "") + missing})
             fallback.text = "DefaultStudios.png"
             variable.insert(list(variable).index(value), fallback)

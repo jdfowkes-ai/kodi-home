@@ -697,6 +697,16 @@ def _folder(label, target, art=None):
     xbmcplugin.addDirectoryItem(HANDLE, target, item, isFolder=True)
 
 
+_SERIES_COUNT_SNAPSHOT = None
+
+
+def _cached_series_count(title):
+    global _SERIES_COUNT_SNAPSHOT
+    if _SERIES_COUNT_SNAPSHOT is None:
+        _SERIES_COUNT_SNAPSHOT = STORE.list_series_episode_counts()
+    return _SERIES_COUNT_SNAPSHOT.get(_normalise_identity(title))
+
+
 def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None, imdb_rating=None):
     item = xbmcgui.ListItem(label=label)
     info = dict(info)
@@ -714,7 +724,7 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     from datetime import date
     properties = dict(properties or {})
     if info.get("mediatype") == "tvshow" and not properties.get("KodiHome.HistoryRemaining"):
-        remaining = STORE.get_series_episode_count(info.get("title") or label)
+        remaining = _cached_series_count(info.get("title") or label)
         if remaining is not None:
             properties["KodiHome.HistoryRemaining"] = str(remaining)
     if resume is None and local and not local.get("watched"):
@@ -2102,16 +2112,41 @@ def _progress_widget(params):
         _notify("Invalid app content feed")
         _finish()
         return
+    # Reuse recent external feed metadata for playback-only refreshes.
+    # Manual refreshes and native library queries always fetch live data.
+    # Bound the session cache to 16 slots; verify the full digest on reads.
+    digest = hashlib.sha256(path.encode("utf-8")).hexdigest()
+    cache_key = "KodiHome.FeedCache.%d" % (int(digest[:8], 16) % 16)
+    home = xbmcgui.Window(10000)
+    rows = None
+    manual = str(params.get("khrefresh") or "")
+    if path.startswith("plugin://") and params.get("khprogress"):
+        try:
+            cached = json.loads(home.getProperty(cache_key) or "{}")
+            if cached.get("digest") == digest and cached.get("manual") == manual and 0 <= time.time() - cached.get("time", 0) < 120:
+                rows = cached.get("rows")
+                if not isinstance(rows, list):
+                    rows = None
+        except (ValueError, TypeError):
+            rows = None
     try:
-        rows = _rpc("Files.GetDirectory", {
-            "directory": path,
-            "media": "video",
-            "properties": [
-                "title", "thumbnail", "art", "plot", "year",
-                "genre", "rating", "runtime", "season", "episode",
-                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
-            ],
-            }).get("files", [])
+        if rows is None:
+            rows = _rpc("Files.GetDirectory", {
+                "directory": path,
+                "media": "video",
+                "properties": [
+                    "title", "thumbnail", "art", "plot", "year",
+                    "genre", "rating", "runtime", "season", "episode",
+                    "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
+                ],
+                }).get("files", [])
+            if path.startswith("plugin://") and rows:
+                try:
+                    payload = json.dumps({"digest": digest, "time": time.time(), "manual": manual, "rows": rows})
+                    if len(payload) <= 262144:
+                        home.setProperty(cache_key, payload)
+                except (ValueError, TypeError):
+                    pass
     except Exception as exc:
         xbmc.log("Kodi Home: app feed listing failed: %s" % exc, xbmc.LOGWARNING)
         _notify("Couldn't load this app's feed")
@@ -2445,14 +2480,14 @@ def _decode_row(row):
 
 
 def _history_remaining_episodes(row, cached_only=False):
-    """Count released episodes after Kodi Home's own completed position."""
+    """Count released regular episodes absent from local completed history."""
     show = row.get("show_title") or ""
+    if cached_only:
+        return _cached_series_count(show)
     anchor = STORE.get_series_progress_anchor(show)
     if not anchor:
         return None
-    if cached_only:
-        return STORE.get_series_episode_count(show)
-    cutoff, include_current = anchor[:2], anchor[2]
+    completed = STORE.list_completed_episode_coordinates(show)
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
         return cached
@@ -2469,12 +2504,17 @@ def _history_remaining_episodes(row, cached_only=False):
         seasons = _rpc("Files.GetDirectory", {"directory": seasons_path,
             "properties": ["season", "premiered"]}).get("files", [])
         season_numbers = sorted({int(item.get("season") or 0) for item in seasons
-                                 if int(item.get("season") or 0) >= cutoff[0]})
+                                 if int(item.get("season") or 0) > 0})
         if not season_numbers:
-            season_numbers = [cutoff[0]]
+            return STORE.get_series_episode_count(show)
         today = date.today().isoformat()
-        remaining = 0
+        unwatched = set()
+        monitor = xbmc.Monitor()
+        player = xbmc.Player()
         for season in season_numbers:
+            # Do not compete with playback or shutdown for provider requests.
+            if monitor.abortRequested() or player.isPlaying():
+                return STORE.get_series_episode_count(show)
             episodes_path = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
                 "info": "episodes", "tmdb_type": "tv", "tmdb_id": tmdb_id,
                 "season": season, "widget": "true",
@@ -2485,8 +2525,9 @@ def _history_remaining_episodes(row, cached_only=False):
                 coordinate = (int(episode.get("season") or season),
                               int(episode.get("episode") or 0))
                 premiered = str(episode.get("premiered") or "")[:10]
-                if (coordinate > cutoff or (include_current and coordinate == cutoff)) and premiered and premiered <= today:
-                    remaining += 1
+                if coordinate[0] > 0 and coordinate[1] > 0 and coordinate not in completed and premiered and premiered <= today:
+                    unwatched.add(coordinate)
+        remaining = len(unwatched)
         previous = STORE.get_series_episode_count(show)
         STORE.save_series_episode_count(show, remaining)
         if previous != remaining:

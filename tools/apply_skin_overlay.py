@@ -956,6 +956,14 @@ def apply_overlay(skin_root: Path) -> None:
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
     widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    # Keep populated widget rows visible while their content refreshes.
+    # Empty rows retain the native loading animation.
+    busy = "[Container($PARAM[id]).IsUpdating | $PARAM[busy_isupdating]] + $PARAM[busy_visible]"
+    for suffix in (" + ![$PARAM[categorydebounce]]", " + $PARAM[categorydebounce]"):
+        original = 'condition="' + busy + suffix + '"'
+        if widget_source.count(original) != 1:
+            raise RuntimeError("Unexpected widget refresh fade condition")
+        widget_source = widget_source.replace(original, 'condition="' + busy + suffix + ' + Integer.IsEqual(Container($PARAM[id]).NumItems,0)"')
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 

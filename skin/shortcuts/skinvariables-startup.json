@@ -352,7 +352,12 @@
                 ]
             }
         ],
-        "sleep=1.0",
+        {
+            "rules": [
+                "System.HasAlarm(SplashTimeOut)"
+            ],
+            "value": "sleep=1.0"
+        },
         {
             "rules": [
                 "!Skin.HasSetting(Startup.DisableWaitForLoad)",

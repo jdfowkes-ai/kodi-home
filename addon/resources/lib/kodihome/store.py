@@ -858,7 +858,8 @@ class LocalStore:
             return False
         key = title.casefold()
         with self._connection() as connection:
-            cursor = connection.execute("""
+            previous = connection.execute("SELECT unwatched_count FROM series_episode_counts WHERE title_key=?", (key,)).fetchone()
+            connection.execute("""
                 INSERT INTO series_episode_counts
                     (title_key, show_title, unwatched_count, updated_at)
                 VALUES (?, ?, ?, ?)
@@ -868,7 +869,7 @@ class LocalStore:
                     updated_at=excluded.updated_at
 
             """, (key, title, count, time.time_ns()))
-            return cursor.rowcount > 0
+            return previous is None or int(previous[0]) != count
 
     def list_series_episode_counts(self):
         """Read a consistent snapshot of cached counts for directory rendering."""

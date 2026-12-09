@@ -906,6 +906,20 @@ def apply_overlay(skin_root: Path) -> None:
         raise RuntimeError("Unexpected widget unload template")
     unload_template.write_text(unload_source.replace(unload_marker, "    <onunload>noop</onunload>\n" + unload_marker), encoding="utf-8")
 
+    # Supply a noninteractive placeholder only to combined-info includes.
+    combined_data = skin_root / "shortcuts/generator/data/base/home_widgets_combined_info.xml"
+    combined_source = combined_data.read_text(encoding="utf-8")
+    combined_marker = "<template>generator/data/parts/basic_include.xmltemplate</template>"
+    if combined_source.count(combined_marker) != 1:
+        raise RuntimeError("Unexpected combined info template")
+    combined_template = combined_data.parent.parent / "parts/widgets_combined_info_include.xmltemplate"
+    combined_template.write_text(
+        '<include name="{includes_name}">\n'
+        '    <control type="group"><visible>false</visible></control>\n'
+        '    {includes_part}\n    {includes_misc}\n</include>\n', encoding="utf-8")
+    combined_data.write_text(combined_source.replace(combined_marker,
+        "<template>generator/data/parts/widgets_combined_info_include.xmltemplate</template>"), encoding="utf-8")
+
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)

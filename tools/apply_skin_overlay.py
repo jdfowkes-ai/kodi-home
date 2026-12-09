@@ -937,6 +937,23 @@ def apply_overlay(skin_root: Path) -> None:
     ET.fromstring(browser_source)
     browser_path.write_text(browser_source, encoding="utf-8")
 
+    # Avoid known missing studio textures without probing storage on focus.
+    images_path = skin_root / "1080i/Includes_Images.xml"
+    images_source = images_path.read_text(encoding="utf-8")
+    images_root = ET.fromstring(images_source)
+    for variable in images_root.findall("variable"):
+        for value in list(variable.findall("value")):
+            payload = value.text or ""
+            if ",resource://resource.images.studios." not in payload or not payload.startswith("$INFO["):
+                continue
+            label = payload[6:].split(",", 1)[0]
+            condition = value.get("condition", "")
+            missing = f"[String.IsEqual({label},Apple TV) | String.IsEqual({label},Topic Studios)]"
+            fallback = ET.Element("value", {"condition": (condition + " + " if condition else "") + missing})
+            fallback.text = "DefaultStudios.png"
+            variable.insert(list(variable).index(value), fallback)
+    images_path.write_text(ET.tostring(images_root, encoding="unicode"), encoding="utf-8")
+
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)

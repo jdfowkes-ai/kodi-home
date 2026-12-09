@@ -707,10 +707,22 @@ def main():
                         home.setProperty(key, revision)
                 elif path and home.getProperty(key) and not xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     home.clearProperty(key)
+        # Discover additional widgets through the shared skin focus registration.
+        active_window = xbmcgui.getCurrentWindowId()
+        registered_widget = home.getProperty("KodiHome.FocusedWidget")
+        registered_control = int(registered_widget) if registered_widget.isdigit() else 0
+        dynamic_widget = (
+            registered_control > 0
+            and xbmc.getCondVisibility("Control.HasFocus(%d)" % registered_control)
+            and bool(xbmc.getInfoLabel("Container(%d).FolderPath" % registered_control))
+        )
         # Refresh only enriched video widgets, once per playback revision, at rest.
-        if (xbmcgui.getCurrentWindowId() == 10000 or 11101 <= xbmcgui.getCurrentWindowId() <= 11119) and not xbmc.Player().isPlaying():
+        if (active_window == 10000 or 11101 <= active_window <= 11119 or dynamic_widget) and not xbmc.Player().isPlaying():
             revision = home.getProperty("KodiHome.PlaybackRevision")
-            for widget in (301, *range(501, 511)):
+            controls = (301, *range(501, 511))
+            if dynamic_widget and registered_control not in controls:
+                controls += (registered_control,)
+            for widget in controls:
                 key = "KodiHome.ProgressWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
                 enriched = ("plugin://plugin.video.kodihome/" in path and

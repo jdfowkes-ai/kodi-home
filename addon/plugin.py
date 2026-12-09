@@ -2509,7 +2509,12 @@ def _history_remaining_episodes(row, cached_only=False):
             return STORE.get_series_episode_count(show)
         today = date.today().isoformat()
         unwatched = set()
+        monitor = xbmc.Monitor()
+        player = xbmc.Player()
         for season in season_numbers:
+            # Do not compete with playback or shutdown for provider requests.
+            if monitor.abortRequested() or player.isPlaying():
+                return STORE.get_series_episode_count(show)
             episodes_path = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
                 "info": "episodes", "tmdb_type": "tv", "tmdb_id": tmdb_id,
                 "season": season, "widget": "true",

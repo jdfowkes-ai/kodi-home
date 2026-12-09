@@ -910,6 +910,20 @@ class LocalStore:
             """, (title,)).fetchone()
         return (int(row[0]), int(row[1]), row[2] == "in_progress") if row else None
 
+    def list_completed_episode_coordinates(self, show_title):
+        title = " ".join(str(show_title or "").split())
+        with self._connection() as connection:
+            rows = connection.execute("""
+                SELECT season, episode FROM watched_history
+                WHERE media_type='episode' AND season>0 AND episode>0
+                  AND lower(trim(show_title))=lower(trim(?))
+                UNION
+                SELECT season, episode FROM playback_progress
+                WHERE media_type='episode' AND season>0 AND episode>0
+                  AND state='completed' AND lower(trim(show_title))=lower(trim(?))
+            """, (title, title)).fetchall()
+        return {(int(row[0]), int(row[1])) for row in rows}
+
     def get_series_watch_position(self, show_title):
         """Highest regular episode completed in Kodi Home's own history."""
         title = " ".join(str(show_title or "").split())

@@ -264,6 +264,8 @@ def apply_app_background_overlay(skin_root: Path) -> None:
         raise RuntimeError("Kodi Home app background rule is already present")
     values = (
         '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Art(fanart))">$INFO[Container(301).ListItem.Art(fanart)]</value>\n'
+        '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Art(tvshow.fanart))">$INFO[Container(301).ListItem.Art(tvshow.fanart)]</value>\n'
+        '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)">special://skin/media/fallback/no-results-landscape.png</value>\n'
         '        <value condition="String.IsEqual(Container.ListItem.Property(KodiHome.LibraryItem),true) + !String.IsEmpty(Container.ListItem.Art(fanart))">$INFO[Container.ListItem.Art(fanart)]</value>\n'
     )
     updated = source.replace(marker, marker + "\n" + values, 1)

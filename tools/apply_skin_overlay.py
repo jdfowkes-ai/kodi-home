@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.108"
+CUSTOM_ADDON_VERSION = "0.5.109"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -264,6 +264,8 @@ def apply_app_background_overlay(skin_root: Path) -> None:
         raise RuntimeError("Kodi Home app background rule is already present")
     values = (
         '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Art(fanart))">$INFO[Container(301).ListItem.Art(fanart)]</value>\n'
+        '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true) + !String.IsEmpty(Container(301).ListItem.Art(tvshow.fanart))">$INFO[Container(301).ListItem.Art(tvshow.fanart)]</value>\n'
+        '        <value condition="Window.IsActive(home) + String.IsEqual(Container.ListItem.Property(KodiHome.AppTile),true)">$VAR[Image_SimpleBackground]</value>\n'
         '        <value condition="String.IsEqual(Container.ListItem.Property(KodiHome.LibraryItem),true) + !String.IsEmpty(Container.ListItem.Art(fanart))">$INFO[Container.ListItem.Art(fanart)]</value>\n'
     )
     updated = source.replace(marker, marker + "\n" + values, 1)
@@ -521,9 +523,9 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
         '<control type="group"><top>105</top><left>80</left><width>1050</width>'
         '<visible>[' + active + '] + !$EXP[Exp_InfoDialogs]</visible>'
         '<control type="image"><width>520</width><height>125</height><aspectratio align="left">keep</aspectratio>'
-        '<texture>$VAR[Image_Clearlogo_Title]</texture></control>'
+        '<texture>$INFO[Container(301).ListItem.Art(clearlogo)]</texture></control>'
         '<control type="label"><width>1050</width><height>100</height><font>font_main_bold</font>'
-        '<visible>!$EXP[Image_Clearlogo_Title_IsVisible_Expression]</visible>'
+        '<visible>String.IsEmpty(Container(301).ListItem.Art(clearlogo))</visible>'
         '<label>$INFO[Container(301).ListItem.Title]</label></control>'
         '<control type="group"><top>135</top>'
         '<include content="Info_Line"><param name="container">Container(301).</param><param name="listitem">ListItem</param><param name="colordiffuse">main_fg</param><param name="visible">true</param></include></control>'
@@ -894,6 +896,63 @@ def apply_overlay(skin_root: Path) -> None:
         destination = skin_root / relative_path
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(payload)
+
+    # Empty unload includes are not useful to Kodi's include resolver.
+    # Keep the generated include valid without changing cleanup actions.
+    unload_template = skin_root / "shortcuts/generator/data/parts/widgets_standard_include.xmltemplate"
+    unload_source = unload_template.read_text(encoding="utf-8")
+    unload_marker = "    {combined_widget_unload}"
+    if unload_source.count(unload_marker) != 1:
+        raise RuntimeError("Unexpected widget unload template")
+    unload_template.write_text(unload_source.replace(unload_marker, "    <onunload>noop</onunload>\n" + unload_marker), encoding="utf-8")
+
+    # Supply a noninteractive placeholder only to combined-info includes.
+    combined_data = skin_root / "shortcuts/generator/data/base/home_widgets_combined_info.xml"
+    combined_source = combined_data.read_text(encoding="utf-8")
+    combined_marker = "<template>generator/data/parts/basic_include.xmltemplate</template>"
+    if combined_source.count(combined_marker) != 1:
+        raise RuntimeError("Unexpected combined info template")
+    combined_template = combined_data.parent.parent / "parts/widgets_combined_info_include.xmltemplate"
+    combined_template.write_text(
+        '<include name="{includes_name}">\n'
+        '    <control type="group"><visible>false</visible></control>\n'
+        '    {includes_part}\n    {includes_misc}\n</include>\n', encoding="utf-8")
+    combined_data.write_text(combined_source.replace(combined_marker,
+        "<template>generator/data/parts/widgets_combined_info_include.xmltemplate</template>"), encoding="utf-8")
+
+    # Remove the obsolete unresolved Settings include (previously rendered nothing).
+    settings_path = skin_root / "1080i/Settings.xml"
+    settings_source = settings_path.read_text(encoding="utf-8")
+    obsolete = "<include>Settings_InfoText</include>"
+    if settings_source.count(obsolete) != 1:
+        raise RuntimeError("Unexpected obsolete Settings include")
+    settings_source = settings_source.replace(obsolete, "")
+    ET.fromstring(settings_source)
+    settings_path.write_text(settings_source, encoding="utf-8")
+    browser_path = skin_root / "1080i/AddonBrowser.xml"
+    browser_source = browser_path.read_text(encoding="utf-8")
+    if browser_source.count(obsolete) != 1:
+        raise RuntimeError("Unexpected obsolete AddonBrowser include")
+    browser_source = browser_source.replace(obsolete, "")
+    ET.fromstring(browser_source)
+    browser_path.write_text(browser_source, encoding="utf-8")
+
+    # Avoid known missing studio textures without probing storage on focus.
+    images_path = skin_root / "1080i/Includes_Images.xml"
+    images_source = images_path.read_text(encoding="utf-8")
+    images_root = ET.fromstring(images_source)
+    for variable in images_root.findall("variable"):
+        for value in list(variable.findall("value")):
+            payload = value.text or ""
+            if ",resource://resource.images.studios." not in payload or not payload.startswith("$INFO["):
+                continue
+            label = payload[6:].split(",", 1)[0]
+            condition = value.get("condition", "")
+            missing = f"[String.IsEqual({label},Apple TV) | String.IsEqual({label},Topic Studios)]"
+            fallback = ET.Element("value", {"condition": (condition + " + " if condition else "") + missing})
+            fallback.text = "DefaultStudios.png"
+            variable.insert(list(variable).index(value), fallback)
+    images_path.write_text(ET.tostring(images_root, encoding="unicode"), encoding="utf-8")
 
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)

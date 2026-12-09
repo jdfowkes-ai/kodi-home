@@ -736,7 +736,12 @@ def main():
                 if xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     continue
                 if enriched and revision:
-                    source_id = sha256(("%s:%s" % (active_window, path)).encode("utf-8")).hexdigest()
+                    # FolderPath can contain the skin's own refresh parameters.
+                    # Exclude them so updating a token cannot trigger another update.
+                    from urllib.parse import parse_qsl
+                    source_params = sorted((name, value) for name, value in parse_qsl(source.query, keep_blank_values=True)
+                                           if name not in ("khprogress", "khrefresh", "revision"))
+                    source_id = sha256(repr((active_window, source.scheme, source.netloc, source.path, source_params)).encode("utf-8")).hexdigest()
                     token = "%s:%s" % (revision, source_id)
                     if home.getProperty(key) != token:
                         home.setProperty(key, token)

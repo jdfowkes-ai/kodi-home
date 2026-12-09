@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.106"
+CUSTOM_ADDON_VERSION = "0.5.107"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -740,13 +740,7 @@ def apply_local_progress_indicators(skin_root: Path) -> None:
         series = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,tvshow) + !String.IsEmpty(" + prop + "Show)) + " + eq("Show", "Title") + "]"
         # Rows arrive newest first. Only the newest in-progress episode
         # supplies the series poster ring; never mark an entire series watched.
-        series_active = "[" + series + " + String.IsEqual(" + prop + "State),in_progress)]"
-        earlier = []
-        for previous in range(index):
-            p = "Window(Home).Property(KodiHome.ProgressSlot.%d." % previous
-            earlier.append("[String.IsEqual(" + p + "Type),episode) + String.IsEqual(" + p + "State),in_progress) + String.IsEqual(" + item + ".Title," + p + "Show))]")
-        if earlier:
-            series_active = "[" + series_active + " + ![" + " | ".join(earlier) + "]]"
+        series_active = "[" + series + " + String.IsEqual(" + prop + "LatestSeries),true)]"
         active.append("[[" + match + " + String.IsEqual(" + prop + "State),in_progress)] | " + series_active + "]")
         completed.append("[" + match + " + String.IsEqual(" + prop + "State),completed)]")
     # Expressions are parameter-expanded in the existing indicator include.
@@ -802,9 +796,9 @@ def apply_poster_progress_design(skin_root: Path) -> None:
     item = "$PARAM[listitem]"
     for index in range(64):
         prop = "Window(Home).Property(KodiHome.ProgressSlot.%d." % index
-        movie = "[String.IsEqual(" + prop + "Type),movie) + String.IsEqual(" + item + ".DBType,movie) + String.IsEqual(" + item + ".Title," + prop + "Title) + String.IsEqual(" + item + ".Year," + prop + "Year)]"
-        episode = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,episode) + String.IsEqual(" + item + ".TVShowTitle," + prop + "Show) + String.IsEqual(" + item + ".Season," + prop + "Season) + String.IsEqual(" + item + ".Episode," + prop + "Episode)]"
-        series = "[String.IsEqual(" + prop + "Type),episode) + [String.IsEqual(" + item + ".DBType,tvshow) | String.IsEqual(" + item + ".DBType,season)] + String.IsEqual(" + item + ".Title," + prop + "Show)]"
+        movie = "[String.IsEqual(" + prop + "Type),movie) + String.IsEqual(" + item + ".DBType,movie) + String.IsEqual(" + item + ".Title," + prop + "Title)) + String.IsEqual(" + item + ".Year," + prop + "Year))]"
+        episode = "[String.IsEqual(" + prop + "Type),episode) + String.IsEqual(" + item + ".DBType,episode) + String.IsEqual(" + item + ".TVShowTitle," + prop + "Show)) + String.IsEqual(" + item + ".Season," + prop + "Season)) + String.IsEqual(" + item + ".Episode," + prop + "Episode))]"
+        series = "[String.IsEqual(" + prop + "Type),episode) + [String.IsEqual(" + item + ".DBType,tvshow) | String.IsEqual(" + item + ".DBType,season)] + String.IsEqual(" + item + ".Title," + prop + "Show))]"
         match = "[" + movie + " | " + episode + " | " + series + "]"
         slot_controls.append("""
             <control type="progress">
@@ -962,12 +956,23 @@ def apply_overlay(skin_root: Path) -> None:
     if widget_source.count(focus) != 1:
         raise RuntimeError("Unexpected standard widget focus")
     widget_source = widget_source.replace(focus, focus + '<onfocus>SetProperty(KodiHome.FocusedWidget,$PARAM[id],Home)</onfocus>')
+    # Keep populated widget rows visible while their content refreshes.
+    # Empty rows retain the native loading animation.
+    busy = "[Container($PARAM[id]).IsUpdating | $PARAM[busy_isupdating]] + $PARAM[busy_visible]"
+    for suffix in (" + ![$PARAM[categorydebounce]]", " + $PARAM[categorydebounce]"):
+        original = 'condition="' + busy + suffix + '"'
+        if widget_source.count(original) != 1:
+            raise RuntimeError("Unexpected widget refresh fade condition")
+        widget_source = widget_source.replace(original, 'condition="' + busy + suffix + ' + Integer.IsEqual(Container($PARAM[id]).NumItems,0)"')
     ET.fromstring(widget_source)
     widgets.write_text(widget_source, encoding="utf-8")
 
     # Native grouplists handle Down at their boundary.
     hubs = skin_root / "1080i/Includes_Hubs.xml"
     hub_source = hubs.read_text(encoding="utf-8")
+    # Integer.IsEqual requires two operands; show busy only for empty rows.
+    hub_source = hub_source.replace("Integer.IsEqual(Container($PARAM[id]).NumItems)",
+                                    "Integer.IsEqual(Container($PARAM[id]).NumItems,0)")
     app_checks = [
         "[" + row_available(n) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % n
         for n in range(501, 511)

@@ -2480,14 +2480,14 @@ def _decode_row(row):
 
 
 def _history_remaining_episodes(row, cached_only=False):
-    """Count released episodes after Kodi Home's own completed position."""
+    """Count released regular episodes absent from local completed history."""
     show = row.get("show_title") or ""
     if cached_only:
         return _cached_series_count(show)
     anchor = STORE.get_series_progress_anchor(show)
     if not anchor:
         return None
-    cutoff, include_current = anchor[:2], anchor[2]
+    completed = STORE.list_completed_episode_coordinates(show)
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
         return cached
@@ -2504,11 +2504,11 @@ def _history_remaining_episodes(row, cached_only=False):
         seasons = _rpc("Files.GetDirectory", {"directory": seasons_path,
             "properties": ["season", "premiered"]}).get("files", [])
         season_numbers = sorted({int(item.get("season") or 0) for item in seasons
-                                 if int(item.get("season") or 0) >= cutoff[0]})
+                                 if int(item.get("season") or 0) > 0})
         if not season_numbers:
-            season_numbers = [cutoff[0]]
+            return STORE.get_series_episode_count(show)
         today = date.today().isoformat()
-        remaining = 0
+        unwatched = set()
         for season in season_numbers:
             episodes_path = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
                 "info": "episodes", "tmdb_type": "tv", "tmdb_id": tmdb_id,
@@ -2520,8 +2520,9 @@ def _history_remaining_episodes(row, cached_only=False):
                 coordinate = (int(episode.get("season") or season),
                               int(episode.get("episode") or 0))
                 premiered = str(episode.get("premiered") or "")[:10]
-                if (coordinate > cutoff or (include_current and coordinate == cutoff)) and premiered and premiered <= today:
-                    remaining += 1
+                if coordinate[0] > 0 and coordinate[1] > 0 and coordinate not in completed and premiered and premiered <= today:
+                    unwatched.add(coordinate)
+        remaining = len(unwatched)
         previous = STORE.get_series_episode_count(show)
         STORE.save_series_episode_count(show, remaining)
         if previous != remaining:

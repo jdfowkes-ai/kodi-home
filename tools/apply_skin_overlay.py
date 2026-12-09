@@ -897,6 +897,15 @@ def apply_overlay(skin_root: Path) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(payload)
 
+    # Empty unload includes are not useful to Kodi's include resolver.
+    # Keep the generated include valid without changing cleanup actions.
+    unload_template = skin_root / "shortcuts/generator/data/parts/widgets_standard_include.xmltemplate"
+    unload_source = unload_template.read_text(encoding="utf-8")
+    unload_marker = "    {combined_widget_unload}"
+    if unload_source.count(unload_marker) != 1:
+        raise RuntimeError("Unexpected widget unload template")
+    unload_template.write_text(unload_source.replace(unload_marker, "    <onunload>noop</onunload>\n" + unload_marker), encoding="utf-8")
+
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)

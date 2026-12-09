@@ -343,11 +343,11 @@
         [
             {
                 "rules": [
-                    "!Skin.HasSetting(KodiHome.WidgetGeneratorRecovery1)"
+                    "!Skin.HasSetting(KodiHome.WidgetGeneratorRecovery2)"
                 ],
                 "value": [
-                    "Skin.SetBool(KodiHome.WidgetGeneratorRecovery1)",
                     "route=action=buildtemplate&force=True&no_reload=True&background=True",
+                    "Skin.SetBool(KodiHome.WidgetGeneratorRecovery2)",
                     "ReloadSkin()"
                 ]
             }

@@ -105,6 +105,14 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.assertTrue(self.store.save_series_episode_count("The Simpsons", 813))
         self.assertEqual(self.store.get_series_episode_count("The Simpsons"), 813)
 
+    def test_series_watch_position_requires_local_completed_history(self):
+        self.assertIsNone(self.store.get_series_watch_position("Example"))
+        self.store.save_playback(self.item(4), 40, 100)
+        self.assertIsNone(self.store.get_series_watch_position("Example"))
+        self.store.save_playback(self.item(4), 100, 100, completed=True)
+        self.store.save_playback(self.item(2), 100, 100, completed=True)
+        self.assertEqual(self.store.get_series_watch_position(" example "), (1, 4))
+
 
 if __name__ == "__main__":
     unittest.main()

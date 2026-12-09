@@ -152,8 +152,8 @@ class LocalStore:
     def _initialize(self):
         with self._connection() as connection:
             schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
-            if 0 < schema_version < 12:
-                backup_path = self.path.with_name("kodi-home.pre-v12.sqlite3")
+            if 0 < schema_version < 13:
+                backup_path = self.path.with_name("kodi-home.pre-v13.sqlite3")
                 if not backup_path.exists():
                     backup = sqlite3.connect(str(backup_path))
                     try:
@@ -345,7 +345,11 @@ class LocalStore:
                         "INSERT OR IGNORE INTO app_groups (name, sort_order, created_at) VALUES (?, ?, ?)",
                         (name, sort_order, int(time.time())),
                     )
-            connection.execute("PRAGMA user_version = 12")
+            if schema_version < 13:
+                # v12 briefly cached providers' whole-catalogue unwatched
+                # totals. They are not Kodi Home watch-history counts.
+                connection.execute("DELETE FROM series_episode_counts")
+            connection.execute("PRAGMA user_version = 13")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.
@@ -872,6 +876,20 @@ class LocalStore:
                 (key,),
             ).fetchone()
         return int(row[0]) if row else None
+
+    def get_series_watch_position(self, show_title):
+        """Highest regular episode completed in Kodi Home's own history."""
+        title = " ".join(str(show_title or "").split())
+        if not title:
+            return None
+        with self._connection() as connection:
+            row = connection.execute("""
+                SELECT season, episode FROM watched_history
+                WHERE media_type='episode' AND season>0
+                  AND lower(trim(show_title))=lower(trim(?))
+                ORDER BY season DESC, episode DESC LIMIT 1
+            """, (title,)).fetchone()
+        return (int(row[0]), int(row[1])) if row else None
 
     def list_next_episodes(self):
         with self._connection() as connection:

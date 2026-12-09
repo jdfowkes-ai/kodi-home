@@ -9,6 +9,7 @@ import random
 import re
 import sys
 import time
+from datetime import date
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import xbmc
@@ -712,10 +713,10 @@ def _video_item(label, target, info, art=None, context=None, folder=False, prope
     # Supply a separate, locale-independent English display label.
     from datetime import date
     properties = dict(properties or {})
-    if info.get("mediatype") == "tvshow" and not properties.get("UnWatchedEpisodes"):
+    if info.get("mediatype") == "tvshow" and not properties.get("KodiHome.HistoryRemaining"):
         remaining = STORE.get_series_episode_count(info.get("title") or label)
         if remaining is not None:
-            properties["UnWatchedEpisodes"] = str(remaining)
+            properties["KodiHome.HistoryRemaining"] = str(remaining)
     if resume is None and local and not local.get("watched"):
         resume = local
     if resume:
@@ -2418,6 +2419,51 @@ def _decode_row(row):
     return result
 
 
+def _history_remaining_episodes(row):
+    """Count released episodes after Kodi Home's own completed position."""
+    show = row.get("show_title") or ""
+    cutoff = STORE.get_series_watch_position(show)
+    if not cutoff:
+        return None
+    metadata = row.get("metadata") or {}
+    ids = metadata.get("series_ids") or metadata.get("uniqueid") or {}
+    tmdb_id = str(ids.get("tmdb") or "")
+    if not tmdb_id.isdigit():
+        return STORE.get_series_episode_count(show)
+    try:
+        seasons_path = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+            "info": "seasons", "tmdb_type": "tv", "tmdb_id": tmdb_id,
+            "widget": "true",
+        })
+        seasons = _rpc("Files.GetDirectory", {"directory": seasons_path,
+            "properties": ["season", "premiered"]}).get("files", [])
+        season_numbers = sorted({int(item.get("season") or 0) for item in seasons
+                                 if int(item.get("season") or 0) >= cutoff[0]})
+        if not season_numbers:
+            season_numbers = [cutoff[0]]
+        today = date.today().isoformat()
+        remaining = 0
+        for season in season_numbers:
+            episodes_path = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+                "info": "episodes", "tmdb_type": "tv", "tmdb_id": tmdb_id,
+                "season": season, "widget": "true",
+            })
+            episodes = _rpc("Files.GetDirectory", {"directory": episodes_path,
+                "properties": ["season", "episode", "premiered"]}).get("files", [])
+            for episode in episodes:
+                coordinate = (int(episode.get("season") or season),
+                              int(episode.get("episode") or 0))
+                premiered = str(episode.get("premiered") or "")[:10]
+                if coordinate > cutoff and premiered and premiered <= today:
+                    remaining += 1
+        STORE.save_series_episode_count(show, remaining)
+        return remaining
+    except Exception as exc:
+        xbmc.log("Kodi Home: history remaining count failed for %s: %s" % (show, exc),
+                 xbmc.LOGDEBUG)
+        return STORE.get_series_episode_count(show)
+
+
 def _continue_item(row, next_episode=False):
     row = _decode_row(row)
     if next_episode:
@@ -2442,9 +2488,9 @@ def _continue_item(row, next_episode=False):
         "KodiHome.ProgressPercent": str(percent),
         "KodiHome.NextEpisode": "true" if next_episode else "false",
     }
-    remaining = STORE.get_series_episode_count(row.get("show_title"))
+    remaining = _history_remaining_episodes(row)
     if remaining is not None:
-        properties["UnWatchedEpisodes"] = str(remaining)
+        properties["KodiHome.HistoryRemaining"] = str(remaining)
     context = [] if next_episode else [
         ("Play from beginning", _url(action="play_local", key=row["item_key"], next="0", beginning="1")),
         ("Remove from Continue Watching", _url(action="hide_continue", key=row["item_key"])),
@@ -2870,11 +2916,6 @@ def _watchlist_items(bucket):
                 for field in ("plot", "genre", "rating", "mpaa", "runtime", "studio", "art", "uniqueid"):
                     if not metadata.get(field) and details.get(field):
                         metadata[field] = details[field]
-                if row["media_type"] == "tvshow":
-                    total = details.get("episode")
-                    watched = details.get("watchedepisodes")
-                    if total is not None and watched is not None:
-                        STORE.save_series_episode_count(row["title"], max(0, int(total) - int(watched)))
             except Exception:
                 pass
         from resources.lib.kodihome.store import _release_date_value
@@ -2894,7 +2935,7 @@ def _watchlist_items(bucket):
         properties = {"KodiHome.WatchlistWidget": bucket, "KodiHome.PremiereUK": premiere.strftime("%d %b %Y") if premiere else ""}
         remaining = STORE.get_series_episode_count(row["title"])
         if remaining is not None:
-            properties["UnWatchedEpisodes"] = str(remaining)
+            properties["KodiHome.HistoryRemaining"] = str(remaining)
         ids = metadata.get("uniqueid") or {}
         for provider in ("tmdb", "imdb", "tvdb"):
             if ids.get(provider):
@@ -3165,9 +3206,6 @@ def _spotlight_watchlist():
     if not title or not (tmdb.isdigit() or db_id > 0):
         _notify("Spotlight title has no reliable identifier")
         return
-    remaining = label("Property(UnWatchedEpisodes)")
-    if remaining.isdigit():
-        STORE.save_series_episode_count(title, int(remaining))
     year = label("Year")
     candidate = {
         "item_key": "%s:tmdb:%s" % (media_type, tmdb) if tmdb.isdigit() else "%s:%s" % (media_type, db_id),

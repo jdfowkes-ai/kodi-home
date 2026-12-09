@@ -495,6 +495,7 @@ def main():
     previous = ""
     away = False
     widget_revisions = {}
+    playback_source_cache = {}
     from resources.lib.kodihome import LocalStore
     spotlight_store = LocalStore(ADDON)
     playback_engine = _PlaybackEngine(spotlight_store)
@@ -725,6 +726,11 @@ def main():
             for widget in controls:
                 key = "KodiHome.ProgressWidgetRevision.%d" % widget
                 path = xbmc.getInfoLabel("Container(%d).FolderPath" % widget)
+                # Skip repeat calculations only while the observed source and
+                # published property are unchanged. Loading sources are retried.
+                observed = (active_window, path, revision, home.getProperty(key))
+                if playback_source_cache.get(widget) == observed:
+                    continue
                 # Control IDs are reused across hubs and source configurations.
                 # Include the actual source and window in the refresh token.
                 from urllib.parse import urlsplit, parse_qs
@@ -747,6 +753,7 @@ def main():
                         home.setProperty(key, token)
                 elif path and not enriched and home.getProperty(key):
                     home.clearProperty(key)
+                playback_source_cache[widget] = (active_window, path, revision, home.getProperty(key))
         # Position resets are scoped to the actual hub window and control.
         window_id = xbmcgui.getCurrentWindowId()
         if window_id == 10000 or 11101 <= window_id <= 11119:

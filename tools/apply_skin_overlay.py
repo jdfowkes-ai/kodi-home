@@ -929,6 +929,13 @@ def apply_overlay(skin_root: Path) -> None:
     settings_source = settings_source.replace(obsolete, "")
     ET.fromstring(settings_source)
     settings_path.write_text(settings_source, encoding="utf-8")
+    browser_path = skin_root / "1080i/AddonBrowser.xml"
+    browser_source = browser_path.read_text(encoding="utf-8")
+    if browser_source.count(obsolete) != 1:
+        raise RuntimeError("Unexpected obsolete AddonBrowser include")
+    browser_source = browser_source.replace(obsolete, "")
+    ET.fromstring(browser_source)
+    browser_path.write_text(browser_source, encoding="utf-8")
 
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)

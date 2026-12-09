@@ -2679,10 +2679,28 @@ def _continue_watching():
 
 
 def _refresh_continue_metadata():
+    home = xbmcgui.Window(10000)
+    key = "KodiHome.ContinueMetadataBusy"
+    try:
+        started = float(home.getProperty(key) or 0)
+    except ValueError:
+        started = 0
+    if started and time.time() - started < 1800:
+        return
+    home.setProperty(key, str(time.time()))
+    try:
+        _refresh_continue_metadata_impl()
+    finally:
+        home.clearProperty(key)
+
+
+def _refresh_continue_metadata_impl():
     from resources.lib.kodihome import ordered_continue_rows
     progress, queued = STORE.list_local_progress(), STORE.list_next_episodes()
     before = (progress, queued)
     for raw, next_episode in ordered_continue_rows(progress, queued):
+        if xbmc.Monitor().abortRequested() or xbmc.Player().isPlaying():
+            break
         row = _decode_row(raw)
         if next_episode:
             row = _prepare_next_episode(row)

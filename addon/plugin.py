@@ -1387,6 +1387,19 @@ def _queue_launcher_return(group_id, kind):
         xbmc.log("Kodi Home MRU: no focused matching widget", xbmc.LOGWARNING)
 
 
+def _refresh_launcher_group(group_id):
+    """Refresh every visible widget for a launcher group after a context edit."""
+    group = str(int(group_id or 0))
+    if group == "0":
+        return
+    home = xbmcgui.Window(10000)
+    home.setProperty("KodiHome.LauncherDirty." + group, "true")
+    revision = str(time.time_ns())
+    for control in range(501, 511):
+        if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.LauncherGroup)" % control) == group:
+            home.setProperty("KodiHome.LauncherRevision.%d" % control, revision)
+
+
 def _hub_action(params):
     group_id = int(params.get("group_id", 0))
     if not STORE.get_app_group(group_id):
@@ -1425,7 +1438,7 @@ def _hub_action(params):
             if not label:
                 return
             STORE.launcher_state(group_id, "hub:" + key, label=label)
-    xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+    _refresh_launcher_group(group_id)
     xbmc.executebuiltin("Container.Refresh")
 
 
@@ -1475,7 +1488,7 @@ def _edit_hub_hero(params):
     if path is None:
         return
     _hub_hero_source(group_id, key, path)
-    xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+    _refresh_launcher_group(group_id)
     _notify("Hero source saved" if path else "Hero source removed")
     xbmc.executebuiltin("Container.Refresh")
 
@@ -1601,6 +1614,7 @@ def _app_group(group_id):
                 action="app_rename",
                 package=package_name,
                 title=app["title"],
+                group_id=group_id,
             )),
             ("Remove shortcut", _url(
                 action="app_remove",
@@ -1718,7 +1732,7 @@ def _launcher_add_android(group_id):
         return
     package = packages[selected]
     STORE.add_app(package, _android_app_label(package), ANDROID_APPS_PREFIX + package + ".png", group_id)
-    xbmcgui.Window(10000).setProperty("KodiHome.LauncherDirty.%s" % group_id, "true")
+    _refresh_launcher_group(group_id)
     xbmc.executebuiltin("Container.Refresh")
 
 
@@ -1745,7 +1759,7 @@ def _launcher_context(target=""):
         app = next((a for a in STORE.list_apps(group_id) if a["package_name"] == package), None)
         if not app:
             return
-        commands += [("Rename shortcut", _url(action="app_rename", package=package, title=app.get("title") or package)),
+        commands += [("Rename shortcut", _url(action="app_rename", package=package, title=app.get("title") or package, group_id=group_id)),
                      ("Remove shortcut", _url(action="app_remove", package=package, group_id=group_id))]
     else:
         return
@@ -1855,6 +1869,9 @@ def _rename_app(params):
     if title:
         _mark_app_groups_dirty(package_name)
         STORE.add_app(package_name, title)
+        group_id = int(params.get("group_id", 0))
+        if group_id:
+            _refresh_launcher_group(group_id)
         _notify("App name updated")
         xbmc.executebuiltin("Container.Refresh")
 
@@ -1870,6 +1887,8 @@ def _remove_app(params):
         package_name,
         int(group_id) if group_id else None,
     )
+    if group_id:
+        _refresh_launcher_group(int(group_id))
     _notify("App removed" if removed else "App was not in that group")
     xbmc.executebuiltin("Container.Refresh")
 
@@ -1894,6 +1913,9 @@ def _edit_app_art(params):
     )
     if selected:
         STORE.update_app_artwork(package_name, field, selected)
+        group_id = int(params.get("group_id", 0))
+        if group_id:
+            _refresh_launcher_group(group_id)
         _notify("App artwork updated")
         xbmc.executebuiltin("Container.Refresh")
 
@@ -1920,6 +1942,9 @@ def _browse_app_feed(params):
         _notify("Enter a Kodi plugin:// feed path")
         return
     STORE.update_app_feed(package_name, selected)
+    group_id = int(params.get("group_id", 0))
+    if group_id:
+        _refresh_launcher_group(group_id)
     _notify("Live content feed saved")
     xbmc.executebuiltin("Container.Refresh")
 
@@ -2803,15 +2828,20 @@ def _switch_stream():
     """Re-open Umbrella's source chooser for the item currently playing."""
     show = xbmc.getInfoLabel("VideoPlayer.TVShowTitle").strip()
     title = xbmc.getInfoLabel("VideoPlayer.Title").strip()
-    season = xbmc.getInfoLabel("VideoPlayer.Season").strip()
-    episode = xbmc.getInfoLabel("VideoPlayer.Episode").strip()
+    def number(value):
+        try:
+            return int(str(value or "").strip())
+        except (TypeError, ValueError):
+            return 0
+    season = number(xbmc.getInfoLabel("VideoPlayer.Season"))
+    episode = number(xbmc.getInfoLabel("VideoPlayer.Episode"))
     year = xbmc.getInfoLabel("VideoPlayer.Year").strip()
     row = None
     for value in STORE.list_widget_playback():
         if show and value.get("media_type") == "episode":
             if (str(value.get("show_title") or "").casefold() == show.casefold()
-                    and str(value.get("season") or "") == season
-                    and str(value.get("episode") or "") == episode):
+                    and number(value.get("season")) == season
+                    and number(value.get("episode")) == episode):
                 row = _decode_row(value)
                 break
         elif not show and value.get("media_type") == "movie":

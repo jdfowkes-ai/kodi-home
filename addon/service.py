@@ -732,7 +732,7 @@ def main():
                 if playback_source_cache.get(widget) == observed:
                     continue
                 # Control IDs are reused across hubs and source configurations.
-                # Include the actual source and window in the refresh token.
+                # Track windows in the observation cache; share tokens for identical sources.
                 from urllib.parse import urlsplit, parse_qs
                 from hashlib import sha256
                 source = urlsplit(path)
@@ -747,7 +747,7 @@ def main():
                     from urllib.parse import parse_qsl
                     source_params = sorted((name, value) for name, value in parse_qsl(source.query, keep_blank_values=True)
                                            if name not in ("khprogress", "khrefresh", "revision"))
-                    source_id = sha256(repr((active_window, source.scheme, source.netloc, source.path, source_params)).encode("utf-8")).hexdigest()
+                    source_id = sha256(repr((source.scheme, source.netloc, source.path, source_params)).encode("utf-8")).hexdigest()
                     token = "%s:%s" % (revision, source_id)
                     if home.getProperty(key) != token:
                         home.setProperty(key, token)

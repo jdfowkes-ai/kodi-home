@@ -2104,14 +2104,16 @@ def _progress_widget(params):
         return
     # Reuse recent external feed metadata for playback-only refreshes.
     # Manual refreshes and native library queries always fetch live data.
-    cache_key = "KodiHome.FeedCache." + hashlib.sha256(path.encode("utf-8")).hexdigest()
+    # Bound the session cache to 16 slots; verify the full digest on reads.
+    digest = hashlib.sha256(path.encode("utf-8")).hexdigest()
+    cache_key = "KodiHome.FeedCache.%d" % (int(digest[:8], 16) % 16)
     home = xbmcgui.Window(10000)
     rows = None
     manual = str(params.get("khrefresh") or "")
     if path.startswith("plugin://") and params.get("khprogress"):
         try:
             cached = json.loads(home.getProperty(cache_key) or "{}")
-            if cached.get("manual") == manual and 0 <= time.time() - cached.get("time", 0) < 120:
+            if cached.get("digest") == digest and cached.get("manual") == manual and 0 <= time.time() - cached.get("time", 0) < 120:
                 rows = cached.get("rows")
                 if not isinstance(rows, list):
                     rows = None
@@ -2130,7 +2132,7 @@ def _progress_widget(params):
                 }).get("files", [])
             if path.startswith("plugin://") and rows:
                 try:
-                    payload = json.dumps({"time": time.time(), "manual": manual, "rows": rows})
+                    payload = json.dumps({"digest": digest, "time": time.time(), "manual": manual, "rows": rows})
                     if len(payload) <= 262144:
                         home.setProperty(cache_key, payload)
                 except (ValueError, TypeError):

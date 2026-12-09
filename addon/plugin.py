@@ -2444,12 +2444,14 @@ def _decode_row(row):
     return result
 
 
-def _history_remaining_episodes(row):
+def _history_remaining_episodes(row, cached_only=False):
     """Count released episodes after Kodi Home's own completed position."""
     show = row.get("show_title") or ""
     anchor = STORE.get_series_progress_anchor(show)
     if not anchor:
         return None
+    if cached_only:
+        return STORE.get_series_episode_count(show)
     cutoff, include_current = anchor[:2], anchor[2]
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
@@ -2496,13 +2498,13 @@ def _history_remaining_episodes(row):
         return STORE.get_series_episode_count(show)
 
 
-def _continue_item(row, next_episode=False):
+def _continue_item(row, next_episode=False, cached_only=False):
     row = _decode_row(row)
     if next_episode:
-        row = _prepare_next_episode(row)
-    elif row.get("media_type") == "movie" and not (row.get("metadata") or {}).get("plot"):
+        row = _prepare_next_episode(row, cached_only=cached_only)
+    elif not cached_only and row.get("media_type") == "movie" and not (row.get("metadata") or {}).get("plot"):
         row = _refresh_movie_metadata(row)
-    elif row.get("media_type") == "episode" and not (row.get("metadata") or {}).get("plot"):
+    elif not cached_only and row.get("media_type") == "episode" and not (row.get("metadata") or {}).get("plot"):
         # Current episodes need the same exact SxxExx enrichment as queued
         # next episodes. Previously this happened only after the item played,
         # leaving the Continue Watching information panel blank.
@@ -2520,7 +2522,7 @@ def _continue_item(row, next_episode=False):
         "KodiHome.ProgressPercent": str(percent),
         "KodiHome.NextEpisode": "true" if next_episode else "false",
     }
-    remaining = _history_remaining_episodes(row)
+    remaining = _history_remaining_episodes(row, cached_only=cached_only)
     if remaining is not None:
         properties["KodiHome.HistoryRemaining"] = str(remaining)
     context = [] if next_episode else [
@@ -2664,7 +2666,7 @@ def _continue_watching():
         if identity in seen:
             continue
         seen.add(identity)
-        _continue_item(row, next_episode=next_episode)
+        _continue_item(row, next_episode=next_episode, cached_only=True)
     xbmc.log("Kodi Home CW: directory handle=%s emitted=%d" % (HANDLE, len(seen)), xbmc.LOGINFO)
     home = xbmcgui.Window(10000)
     try:
@@ -2676,7 +2678,25 @@ def _continue_watching():
     _finish("videos")
 
 
-def _prepare_next_episode(row):
+def _refresh_continue_metadata():
+    from resources.lib.kodihome import ordered_continue_rows
+    progress, queued = STORE.list_local_progress(), STORE.list_next_episodes()
+    before = (progress, queued)
+    for raw, next_episode in ordered_continue_rows(progress, queued):
+        row = _decode_row(raw)
+        if next_episode:
+            row = _prepare_next_episode(row)
+        elif not (row.get("metadata") or {}).get("plot"):
+            if row.get("media_type") == "movie":
+                row = _refresh_movie_metadata(row)
+            elif row.get("media_type") == "episode":
+                row = _refresh_episode_metadata(row)
+        _history_remaining_episodes(row)
+    if before != (STORE.list_local_progress(), STORE.list_next_episodes()):
+        xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
+
+
+def _prepare_next_episode(row, cached_only=False):
     row = dict(row, media_type="episode")
     metadata = dict(row.get("metadata") or {})
     try:
@@ -2691,7 +2711,7 @@ def _prepare_next_episode(row):
         if not art.get(key):
             art[key] = art.get("tvshow." + key) or source_art.get("tvshow." + key) or source_art.get(key) or ""
     row["art"] = art
-    if row.get("title") == "Next episode" or not metadata.get("plot") or not art.get("thumb"):
+    if not cached_only and (row.get("title") == "Next episode" or not metadata.get("plot") or not art.get("thumb")):
         row = _refresh_episode_metadata(row, next_episode=True)
     return row
 
@@ -3521,6 +3541,10 @@ def main():
         _use_bbc_iplayer_popular_feed(params)
     elif action == "watchlist":
         _watchlist()
+    elif action == "refresh_continue_metadata":
+        _refresh_continue_metadata()
+        if HANDLE >= 0:
+            xbmcplugin.endOfDirectory(HANDLE, succeeded=True, cacheToDisc=False)
     elif action == "refresh_watchlist_metadata":
         before = STORE.list_watchlist("all")
         _refresh_watchlist_metadata()

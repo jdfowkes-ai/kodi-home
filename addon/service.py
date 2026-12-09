@@ -240,6 +240,7 @@ class _PlaybackEngine:
         try:
             self.store.save_playback(event["item"], event["position"], event["duration"], event["completed"])
             if event["completed"] and event["item"].get("media_type") == "episode":
+                self.store.clear_series_episode_count(event["item"].get("show_title"))
                 self._queue_next(event["item"])
             xbmc.log("%s: saved checkpoint %.1f / %.1f completed=%s" % (LOG_PREFIX, event['position'], event['duration'], event['completed']), xbmc.LOGINFO)
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
@@ -534,7 +535,9 @@ def main():
                     fields = {"Type": row.get("media_type"), "Title": row.get("title"),
                               "Show": row.get("show_title"), "Year": row.get("year"),
                               "Season": row.get("season"), "Episode": row.get("episode"),
-                              "State": row.get("state"), "Percent": percent if row else None}
+                              "State": row.get("state"), "Percent": percent if row else None,
+                              "Remaining": spotlight_store.get_series_episode_count(
+                                  row.get("show_title")) if row.get("media_type") == "episode" else None}
                     for field, value in fields.items():
                         if value is None:
                             home.clearProperty(prefix + field)

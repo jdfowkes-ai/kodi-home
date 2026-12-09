@@ -866,16 +866,41 @@ class LocalStore:
             """, (key, title, count, time.time_ns()))
             return cursor.rowcount > 0
 
-    def get_series_episode_count(self, show_title):
+    def get_series_episode_count(self, show_title, max_age_seconds=None):
         key = " ".join(str(show_title or "").split()).casefold()
         if not key:
             return None
         with self._connection() as connection:
-            row = connection.execute(
-                "SELECT unwatched_count FROM series_episode_counts WHERE title_key=?",
-                (key,),
-            ).fetchone()
+            sql = "SELECT unwatched_count FROM series_episode_counts WHERE title_key=?"
+            values = [key]
+            if max_age_seconds is not None:
+                sql += " AND updated_at>=?"
+                values.append(time.time_ns() - int(float(max_age_seconds) * 1_000_000_000))
+            row = connection.execute(sql, values).fetchone()
         return int(row[0]) if row else None
+
+    def clear_series_episode_count(self, show_title):
+        key = " ".join(str(show_title or "").split()).casefold()
+        if not key:
+            return
+        with self._connection() as connection:
+            connection.execute("DELETE FROM series_episode_counts WHERE title_key=?", (key,))
+
+    def get_series_progress_anchor(self, show_title):
+        """Highest locally tracked episode and whether it is still unfinished."""
+        title = " ".join(str(show_title or "").split())
+        if not title:
+            return None
+        with self._connection() as connection:
+            row = connection.execute("""
+                SELECT season, episode, state FROM playback_progress
+                WHERE media_type='episode' AND season>0
+                  AND lower(trim(show_title))=lower(trim(?))
+                ORDER BY season DESC, episode DESC,
+                         CASE state WHEN 'completed' THEN 1 ELSE 0 END DESC
+                LIMIT 1
+            """, (title,)).fetchone()
+        return (int(row[0]), int(row[1]), row[2] == "in_progress") if row else None
 
     def get_series_watch_position(self, show_title):
         """Highest regular episode completed in Kodi Home's own history."""

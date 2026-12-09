@@ -580,14 +580,6 @@ def main():
                             else:
                                 identity = (kind_at, title_key, xbmc.getInfoLabel(prefix_at + "Year"))
                             match_at = progress_identity_index.get(identity)
-                            if kind_at == "tvshow":
-                                remaining_at = xbmc.getInfoLabel(
-                                    prefix_at + "Property(UnWatchedEpisodes)")
-                                if remaining_at.isdigit() and spotlight_store.save_series_episode_count(
-                                        title_at, int(remaining_at)):
-                                    revision = str(time.time_ns())
-                                    home.setProperty("KodiHome.WatchlistRevision", revision)
-                                    home.setProperty("KodiHome.PlaybackRevision", revision)
                         match_property = "KodiHome.IdentityMatch.%d.%d" % (control, index)
                         if match_at:
                             duration_at = float(match_at.get("duration_seconds") or 0)

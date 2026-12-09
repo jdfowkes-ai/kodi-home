@@ -948,7 +948,7 @@ def apply_overlay(skin_root: Path) -> None:
                 continue
             label = payload[6:].split(",", 1)[0]
             condition = value.get("condition", "")
-            missing = f"[String.IsEqual({label},Apple TV) | String.IsEqual({label},Topic Studios)]"
+            missing = f"[String.IsEqual({label},Apple TV) | String.IsEqual({label},Topic Studios) | String.IsEqual({label},Lucasfilm)]"
             fallback = ET.Element("value", {"condition": (condition + " + " if condition else "") + missing})
             fallback.text = "DefaultStudios.png"
             variable.insert(list(variable).index(value), fallback)

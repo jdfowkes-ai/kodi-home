@@ -489,8 +489,9 @@ def main():
         daemon=True,
     )
     worker.start()
-    next_metadata_refresh = time.monotonic() + 90
-    next_continue_refresh = time.monotonic() + 20
+    # Give foreground widget requests a startup window before metadata maintenance.
+    next_metadata_refresh = time.monotonic() + 240
+    next_continue_refresh = time.monotonic() + 120
     previous = ""
     away = False
     widget_revisions = {}

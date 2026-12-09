@@ -970,6 +970,9 @@ def apply_overlay(skin_root: Path) -> None:
     # Native grouplists handle Down at their boundary.
     hubs = skin_root / "1080i/Includes_Hubs.xml"
     hub_source = hubs.read_text(encoding="utf-8")
+    # Integer.IsEqual requires two operands; show busy only for empty rows.
+    hub_source = hub_source.replace("Integer.IsEqual(Container($PARAM[id]).NumItems)",
+                                    "Integer.IsEqual(Container($PARAM[id]).NumItems,0)")
     app_checks = [
         "[" + row_available(n) + " + String.IsEqual(Container(%d).ListItem.Property(KodiHome.AppTile),true)]" % n
         for n in range(501, 511)

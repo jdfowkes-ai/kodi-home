@@ -558,56 +558,58 @@ def main():
             if xbmcgui.getCurrentWindowId() == 10000 and time.monotonic() >= next_diagnostic:
                 next_diagnostic = time.monotonic() + 1
                 focus = home.getFocusId()
-                # Read absolute list positions without changing native items.
-                # Diagnostic only: do not alter playback or widget content.
-                for control in (301, *range(501, 511)):
-                    if not xbmc.getCondVisibility("Control.IsVisible(%d)" % control):
-                        continue
-                    count_label = xbmc.getInfoLabel("Container(%d).NumItems" % control)
-                    try:
-                        count = max(0, int(count_label))
-                    except (ValueError, TypeError):
-                        count = 0
-                    # Rotate bounded batches rather than scan entire widgets every second.
-                    cursor = progress_scan_cursors.get(control, 0)
-                    if cursor >= count:
-                        cursor = 0
-                    stop = min(count, cursor + 8)
-                    progress_scan_cursors[control] = stop
-                    for index in range(cursor, stop):
-                        prefix_at = "Container(%d).ListItemAbsolute(%d)." % (control, index)
-                        title_at = xbmc.getInfoLabel(prefix_at + "Title")
-                        key_at = "KodiHome.IdentityProbe.%d.%d" % (control, index)
-                        match_at = None
-                        if title_at:
-                            kind_at = xbmc.getInfoLabel(prefix_at + "DBType")
-                            title_key = title_at.strip().casefold()
-                            show_key = xbmc.getInfoLabel(prefix_at + "TVShowTitle").strip().casefold()
-                            if kind_at == "episode":
-                                identity = ("episode", show_key, xbmc.getInfoLabel(prefix_at + "Season"), xbmc.getInfoLabel(prefix_at + "Episode"))
-                            elif kind_at == "tvshow":
-                                identity = ("tvshow", title_key)
+                # Expensive identity probes are only needed during debug logging.
+                if xbmc.getCondVisibility("System.GetBool(debug.showloginfo)"):
+                    # Read absolute list positions without changing native items.
+                    # Diagnostic only: do not alter playback or widget content.
+                    for control in (301, *range(501, 511)):
+                        if not xbmc.getCondVisibility("Control.IsVisible(%d)" % control):
+                            continue
+                        count_label = xbmc.getInfoLabel("Container(%d).NumItems" % control)
+                        try:
+                            count = max(0, int(count_label))
+                        except (ValueError, TypeError):
+                            count = 0
+                        # Rotate bounded batches rather than scan entire widgets every second.
+                        cursor = progress_scan_cursors.get(control, 0)
+                        if cursor >= count:
+                            cursor = 0
+                        stop = min(count, cursor + 8)
+                        progress_scan_cursors[control] = stop
+                        for index in range(cursor, stop):
+                            prefix_at = "Container(%d).ListItemAbsolute(%d)." % (control, index)
+                            title_at = xbmc.getInfoLabel(prefix_at + "Title")
+                            key_at = "KodiHome.IdentityProbe.%d.%d" % (control, index)
+                            match_at = None
+                            if title_at:
+                                kind_at = xbmc.getInfoLabel(prefix_at + "DBType")
+                                title_key = title_at.strip().casefold()
+                                show_key = xbmc.getInfoLabel(prefix_at + "TVShowTitle").strip().casefold()
+                                if kind_at == "episode":
+                                    identity = ("episode", show_key, xbmc.getInfoLabel(prefix_at + "Season"), xbmc.getInfoLabel(prefix_at + "Episode"))
+                                elif kind_at == "tvshow":
+                                    identity = ("tvshow", title_key)
+                                else:
+                                    identity = (kind_at, title_key, xbmc.getInfoLabel(prefix_at + "Year"))
+                                match_at = progress_identity_index.get(identity)
+                            match_property = "KodiHome.IdentityMatch.%d.%d" % (control, index)
+                            if match_at:
+                                duration_at = float(match_at.get("duration_seconds") or 0)
+                                position_at = float(match_at.get("position_seconds") or 0)
+                                home.setProperty(match_property, json.dumps({"state": match_at.get("state"), "percent": min(100, max(0, int(position_at * 100 / duration_at))) if duration_at else 0}))
                             else:
-                                identity = (kind_at, title_key, xbmc.getInfoLabel(prefix_at + "Year"))
-                            match_at = progress_identity_index.get(identity)
-                        match_property = "KodiHome.IdentityMatch.%d.%d" % (control, index)
-                        if match_at:
-                            duration_at = float(match_at.get("duration_seconds") or 0)
-                            position_at = float(match_at.get("position_seconds") or 0)
-                            home.setProperty(match_property, json.dumps({"state": match_at.get("state"), "percent": min(100, max(0, int(position_at * 100 / duration_at))) if duration_at else 0}))
-                        else:
-                            home.clearProperty(match_property)
-                        if title_at:
-                            home.setProperty(key_at, json.dumps({
-                                "title": title_at,
-                                "type": xbmc.getInfoLabel(prefix_at + "DBType"),
-                                "show": xbmc.getInfoLabel(prefix_at + "TVShowTitle"),
-                                "season": xbmc.getInfoLabel(prefix_at + "Season"),
-                                "episode": xbmc.getInfoLabel(prefix_at + "Episode"),
-                                "imdb": xbmc.getInfoLabel(prefix_at + "UniqueID(imdb)"),
-                            }, ensure_ascii=False))
-                        else:
-                            home.clearProperty(key_at)
+                                home.clearProperty(match_property)
+                            if title_at:
+                                home.setProperty(key_at, json.dumps({
+                                    "title": title_at,
+                                    "type": xbmc.getInfoLabel(prefix_at + "DBType"),
+                                    "show": xbmc.getInfoLabel(prefix_at + "TVShowTitle"),
+                                    "season": xbmc.getInfoLabel(prefix_at + "Season"),
+                                    "episode": xbmc.getInfoLabel(prefix_at + "Episode"),
+                                    "imdb": xbmc.getInfoLabel(prefix_at + "UniqueID(imdb)"),
+                                }, ensure_ascii=False))
+                            else:
+                                home.clearProperty(key_at)
                 visible = [n for n in range(501, 511) if xbmc.getCondVisibility("Control.IsVisible(%d)" % n)]
                 apps = [n for n in visible if xbmc.getInfoLabel("Container(%d).ListItem.Property(KodiHome.AppTile)" % n) == "true"]
                 home.setProperty("KodiHome.DiagnosticNav", "Rows:%s Apps:%s Spot:%s" % (",".join(map(str, visible)) or "-", ",".join(map(str, apps)) or "-", "Y" if xbmc.getCondVisibility("Control.IsVisible(301)") else "N"))

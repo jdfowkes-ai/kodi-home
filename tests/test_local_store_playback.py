@@ -105,6 +105,17 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.assertTrue(self.store.save_series_episode_count("The Simpsons", 813))
         self.assertEqual(self.store.get_series_episode_count("The Simpsons"), 813)
 
+    def test_completed_coordinates_exclude_skipped_and_partial_episodes(self):
+        self.store.save_playback(self.item(4), 100, 100, completed=True)
+        self.store.save_playback(self.item(2), 40, 100)
+        self.assertEqual(self.store.list_completed_episode_coordinates("Example"), {(1, 4)})
+
+    def test_series_count_snapshot_preserves_zero_and_normalised_keys(self):
+        self.store.save_series_episode_count("The Simpsons", 0)
+        self.store.save_series_episode_count("Example", 3)
+        self.assertEqual(self.store.list_series_episode_counts(),
+                         {"the simpsons": 0, "example": 3})
+
     def test_series_watch_position_requires_local_completed_history(self):
         self.assertIsNone(self.store.get_series_watch_position("Example"))
         self.store.save_playback(self.item(4), 40, 100)

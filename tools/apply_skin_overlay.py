@@ -920,6 +920,16 @@ def apply_overlay(skin_root: Path) -> None:
     combined_data.write_text(combined_source.replace(combined_marker,
         "<template>generator/data/parts/widgets_combined_info_include.xmltemplate</template>"), encoding="utf-8")
 
+    # Remove the obsolete unresolved Settings include (previously rendered nothing).
+    settings_path = skin_root / "1080i/Settings.xml"
+    settings_source = settings_path.read_text(encoding="utf-8")
+    obsolete = "<include>Settings_InfoText</include>"
+    if settings_source.count(obsolete) != 1:
+        raise RuntimeError("Unexpected obsolete Settings include")
+    settings_source = settings_source.replace(obsolete, "")
+    ET.fromstring(settings_source)
+    settings_path.write_text(settings_source, encoding="utf-8")
+
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)

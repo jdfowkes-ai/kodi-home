@@ -2480,7 +2480,7 @@ def _decode_row(row):
 
 
 def _history_remaining_episodes(row, cached_only=False):
-    """Count released regular episodes absent from local completed history."""
+    """Count released episodes from Kodi Home's own watch position forward."""
     show = row.get("show_title") or ""
     if cached_only:
         return _cached_series_count(show)
@@ -2488,6 +2488,13 @@ def _history_remaining_episodes(row, cached_only=False):
     if not anchor:
         return None
     completed = STORE.list_completed_episode_coordinates(show)
+    watch_position = STORE.get_series_watch_position(show)
+    anchor_position = (int(anchor[0]), int(anchor[1]))
+    # History is a position, not a complete inventory. Counting every old
+    # episode Kodi Home has never recorded makes established shows appear
+    # almost entirely unwatched. Include the current unfinished episode and
+    # every released episode after the last completed one, across seasons.
+    boundary = watch_position or anchor_position
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
         return cached
@@ -2525,7 +2532,11 @@ def _history_remaining_episodes(row, cached_only=False):
                 coordinate = (int(episode.get("season") or season),
                               int(episode.get("episode") or 0))
                 premiered = str(episode.get("premiered") or "")[:10]
-                if coordinate[0] > 0 and coordinate[1] > 0 and coordinate not in completed and premiered and premiered <= today:
+                after_history = coordinate > boundary
+                current_unfinished = bool(anchor[2] and coordinate == anchor_position)
+                if (coordinate[0] > 0 and coordinate[1] > 0 and
+                        coordinate not in completed and (after_history or current_unfinished) and
+                        premiered and premiered <= today):
                     unwatched.add(coordinate)
         remaining = len(unwatched)
         previous = STORE.get_series_episode_count(show)

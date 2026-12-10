@@ -111,6 +111,13 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.assertEqual(row["updated_at"], before)
         self.assertEqual(row["title"], "Correct episode title")
 
+    def test_only_newest_queued_next_episode_remains_per_series(self):
+        first, second, third = self.item(1), self.item(2), self.item(3)
+        self.store.save_next_episode(second, first["item_key"])
+        self.store.save_next_episode(third, second["item_key"])
+        queued = self.store.list_next_episodes()
+        self.assertEqual([row["item_key"] for row in queued], [third["item_key"]])
+
     def test_series_episode_count_changes_only_when_value_changes(self):
         self.assertTrue(self.store.save_series_episode_count("The Simpsons", 812))
         self.assertEqual(self.store.get_series_episode_count(" the   simpsons "), 812)

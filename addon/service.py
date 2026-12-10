@@ -68,12 +68,14 @@ class _PlaybackEngine:
         self.av_ready = False
         self.last_position = 0.0
         self.last_duration = 0.0
+        self.not_playing_since = None
         self.lock = threading.RLock()
 
     def request_start(self):
         with self.lock:
             # Kodi may emit both Started and AVStarted for one playback.
             self.av_ready = True
+            self.not_playing_since = None
             if self.session is None:
                 self.start_pending = True
 
@@ -81,8 +83,17 @@ class _PlaybackEngine:
         with self.lock:
             if not self.player.isPlayingVideo():
                 if self.session is not None:
-                    self.finish(False)
+                    # Kodi's polling state can disappear just before its
+                    # onPlayBackEnded/onPlayBackStopped callback. Closing the
+                    # session immediately races that authoritative callback and
+                    # can save a naturally completed item as unfinished.
+                    now = time.monotonic()
+                    if self.not_playing_since is None:
+                        self.not_playing_since = now
+                    elif now - self.not_playing_since >= 2.0:
+                        self.finish(False)
                 return
+            self.not_playing_since = None
             if self.session is not None and not self.start_pending:
                 # Once identified, sample the active player directly. Stream
                 # metadata can lose episode coordinates after resolution.
@@ -124,9 +135,20 @@ class _PlaybackEngine:
     def finish(self, ended):
         with self.lock:
             self.av_ready = False
+            self.not_playing_since = None
             if not self.session:
                 self.start_pending = False
                 return
+            # On some Kodi builds the callback arrives while the player values
+            # are still readable. Prefer that final position over the previous
+            # half-second sample when deciding the 90% completion threshold.
+            try:
+                position = float(self.player.getTime())
+                duration = float(self.player.getTotalTime())
+                if duration > 0:
+                    self.last_position, self.last_duration = position, duration
+            except Exception:
+                pass
             event = self.session.stop(self.last_position, self.last_duration, ended=ended)
             self.session = None
             self.start_pending = False
@@ -239,15 +261,23 @@ class _PlaybackEngine:
     def _save(self, event):
         try:
             self.store.save_playback(event["item"], event["position"], event["duration"], event["completed"])
-            if event["completed"] and event["item"].get("media_type") == "episode":
-                self.store.clear_series_episode_count(event["item"].get("show_title"))
-                self._queue_next(event["item"])
             xbmc.log("%s: saved checkpoint %.1f / %.1f completed=%s" % (LOG_PREFIX, event['position'], event['duration'], event['completed']), xbmc.LOGINFO)
+            # Publish the durable state immediately. Next-episode discovery is
+            # supplementary and must never prevent a completed row from being
+            # removed from every visible Continue Watching widget.
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
             # Do not refresh an arbitrary active container during playback teardown.
             # The revision property remains available to widget consumers.
         except Exception as exc:
             xbmc.log("%s: playback checkpoint failed: %s" % (LOG_PREFIX, exc), xbmc.LOGERROR)
+            return
+        if event["completed"] and event["item"].get("media_type") == "episode":
+            try:
+                self.store.clear_series_episode_count(event["item"].get("show_title"))
+                self._queue_next(event["item"])
+            except Exception as exc:
+                xbmc.log("%s: next episode preparation failed after completion: %s" %
+                         (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
     def _queue_next(self, item):
         from resources.lib.kodihome import next_episode_path, stable_item_key

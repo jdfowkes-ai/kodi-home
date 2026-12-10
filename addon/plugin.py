@@ -2904,7 +2904,7 @@ def _play_local(params):
 
 
 def _switch_stream():
-    """Re-open Umbrella's source chooser for the item currently playing."""
+    """Open Umbrella's native source-selection menu for the playing item."""
     show = xbmc.getInfoLabel("VideoPlayer.TVShowTitle").strip()
     title = xbmc.getInfoLabel("VideoPlayer.Title").strip()
     def number(value):
@@ -2940,8 +2940,33 @@ def _switch_stream():
         return
     parsed = urlparse(path)
     query = dict(parse_qsl(parsed.query, keep_blank_values=True))
-    query.update({"action": "play_Item", "rescrape": "true", "select": "0"})
-    path = urlunparse(parsed._replace(query=urlencode(query)))
+    query["action"] = "play_Item"
+    source_path = urlunparse(parsed._replace(query=urlencode(query)))
+    metadata = dict(row.get("metadata") or {})
+    ids = (metadata.get("series_ids") if row.get("media_type") == "episode"
+           else metadata.get("uniqueid")) or {}
+    umbrella_meta = {
+        "title": row.get("title") or title,
+        "year": (metadata.get("series_year") if row.get("media_type") == "episode"
+                 else row.get("year")) or "",
+        "imdb": ids.get("imdb") or query.get("imdb") or "",
+        "tmdb": ids.get("tmdb") or query.get("tmdb") or "",
+        "tvdb": ids.get("tvdb") or query.get("tvdb") or "",
+    }
+    if row.get("media_type") == "episode":
+        umbrella_meta.update({
+            "season": row.get("season") or 0,
+            "episode": row.get("episode") or 0,
+            "tvshowtitle": row.get("show_title") or show,
+            "premiered": metadata.get("premiered") or metadata.get("firstaired") or "",
+        })
+    # This is Umbrella's own Source Select context route. Calling play_Item
+    # here can obey autoplay/continuous-play settings and bypass the list.
+    path = "plugin://plugin.video.umbrella/?" + urlencode({
+        "action": "alterSources",
+        "url": source_path,
+        "meta": json.dumps(umbrella_meta, separators=(",", ":")),
+    })
     try:
         active = _rpc("Player.GetActivePlayers")[0]["playerid"]
         current = _rpc("Player.GetProperties", {
@@ -2956,7 +2981,7 @@ def _switch_stream():
         "identity": {k: row.get(k) for k in ("media_type", "title", "show_title", "season",
                                                 "episode", "year", "kodi_db_id", "art", "metadata")},
     }))
-    xbmc.executebuiltin("PlayMedia(%s)" % path)
+    xbmc.executebuiltin("RunPlugin(%s)" % path)
 
 
 def _hide_continue(params):

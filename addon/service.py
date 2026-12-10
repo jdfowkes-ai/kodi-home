@@ -490,8 +490,10 @@ def main():
     )
     worker.start()
     # Give foreground widget requests a startup window before metadata maintenance.
+    # Continue Watching itself renders only cached data, so its missing count
+    # cache can be rebuilt shortly after the first rows are visible.
     next_metadata_refresh = time.monotonic() + 240
-    next_continue_refresh = time.monotonic() + 120
+    next_continue_refresh = time.monotonic() + 12
     previous = ""
     away = False
     widget_revisions = {}
@@ -673,10 +675,14 @@ def main():
                 home.clearProperty("KodiHome.SpotlightWatchlistIcon")
                 spotlight_signature = None
 
-        # Defer scheduled maintenance during active navigation or widget loading.
-        maintenance_due = time.monotonic() >= min(next_continue_refresh, next_metadata_refresh)
+        # Count/metadata work runs only after visible containers finish updating.
+        # Count rebuilds may start while the user navigates; making them require
+        # ten idle seconds caused the white cards never to return in normal use.
+        now = time.monotonic()
+        continue_due = now >= next_continue_refresh
+        metadata_due = now >= next_metadata_refresh
+        maintenance_due = continue_due or metadata_due
         maintenance_ready = (maintenance_due and not xbmc.Player().isPlaying()
-                             and xbmc.getGlobalIdleTime() >= 10
                              and not xbmc.getCondVisibility("Window.IsActive(busydialog) | Window.IsActive(contextmenu) | Window.IsActive(selectdialog)"))
         if maintenance_ready:
             maintenance_controls = (301, *range(501, 511))
@@ -685,11 +691,11 @@ def main():
                 maintenance_controls += (int(focused_control),)
             maintenance_ready = not any(xbmc.getCondVisibility("Container(%d).IsUpdating" % control)
                                         for control in maintenance_controls)
-        if maintenance_ready and time.monotonic() >= next_continue_refresh:
+        if maintenance_ready and continue_due:
             next_continue_refresh = time.monotonic() + 300
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_continue_metadata)")
 
-        elif maintenance_ready and time.monotonic() >= next_metadata_refresh:
+        elif maintenance_ready and metadata_due and xbmc.getGlobalIdleTime() >= 10:
             next_metadata_refresh = time.monotonic() + 3600
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")
 

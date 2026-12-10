@@ -68,12 +68,14 @@ class _PlaybackEngine:
         self.av_ready = False
         self.last_position = 0.0
         self.last_duration = 0.0
+        self.not_playing_since = None
         self.lock = threading.RLock()
 
     def request_start(self):
         with self.lock:
             # Kodi may emit both Started and AVStarted for one playback.
             self.av_ready = True
+            self.not_playing_since = None
             if self.session is None:
                 self.start_pending = True
 
@@ -81,8 +83,17 @@ class _PlaybackEngine:
         with self.lock:
             if not self.player.isPlayingVideo():
                 if self.session is not None:
-                    self.finish(False)
+                    # Kodi's polling state can disappear just before its
+                    # onPlayBackEnded/onPlayBackStopped callback. Closing the
+                    # session immediately races that authoritative callback and
+                    # can save a naturally completed item as unfinished.
+                    now = time.monotonic()
+                    if self.not_playing_since is None:
+                        self.not_playing_since = now
+                    elif now - self.not_playing_since >= 2.0:
+                        self.finish(False)
                 return
+            self.not_playing_since = None
             if self.session is not None and not self.start_pending:
                 # Once identified, sample the active player directly. Stream
                 # metadata can lose episode coordinates after resolution.
@@ -124,9 +135,20 @@ class _PlaybackEngine:
     def finish(self, ended):
         with self.lock:
             self.av_ready = False
+            self.not_playing_since = None
             if not self.session:
                 self.start_pending = False
                 return
+            # On some Kodi builds the callback arrives while the player values
+            # are still readable. Prefer that final position over the previous
+            # half-second sample when deciding the 90% completion threshold.
+            try:
+                position = float(self.player.getTime())
+                duration = float(self.player.getTotalTime())
+                if duration > 0:
+                    self.last_position, self.last_duration = position, duration
+            except Exception:
+                pass
             event = self.session.stop(self.last_position, self.last_duration, ended=ended)
             self.session = None
             self.start_pending = False
@@ -239,15 +261,23 @@ class _PlaybackEngine:
     def _save(self, event):
         try:
             self.store.save_playback(event["item"], event["position"], event["duration"], event["completed"])
-            if event["completed"] and event["item"].get("media_type") == "episode":
-                self.store.clear_series_episode_count(event["item"].get("show_title"))
-                self._queue_next(event["item"])
             xbmc.log("%s: saved checkpoint %.1f / %.1f completed=%s" % (LOG_PREFIX, event['position'], event['duration'], event['completed']), xbmc.LOGINFO)
+            # Publish the durable state immediately. Next-episode discovery is
+            # supplementary and must never prevent a completed row from being
+            # removed from every visible Continue Watching widget.
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
             # Do not refresh an arbitrary active container during playback teardown.
             # The revision property remains available to widget consumers.
         except Exception as exc:
             xbmc.log("%s: playback checkpoint failed: %s" % (LOG_PREFIX, exc), xbmc.LOGERROR)
+            return
+        if event["completed"] and event["item"].get("media_type") == "episode":
+            try:
+                self.store.clear_series_episode_count(event["item"].get("show_title"))
+                self._queue_next(event["item"])
+            except Exception as exc:
+                xbmc.log("%s: next episode preparation failed after completion: %s" %
+                         (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
     def _queue_next(self, item):
         from resources.lib.kodihome import next_episode_path, stable_item_key
@@ -490,8 +520,10 @@ def main():
     )
     worker.start()
     # Give foreground widget requests a startup window before metadata maintenance.
+    # Continue Watching itself renders only cached data, so its missing count
+    # cache can be rebuilt shortly after the first rows are visible.
     next_metadata_refresh = time.monotonic() + 240
-    next_continue_refresh = time.monotonic() + 120
+    next_continue_refresh = time.monotonic() + 12
     previous = ""
     away = False
     widget_revisions = {}
@@ -673,10 +705,14 @@ def main():
                 home.clearProperty("KodiHome.SpotlightWatchlistIcon")
                 spotlight_signature = None
 
-        # Defer scheduled maintenance during active navigation or widget loading.
-        maintenance_due = time.monotonic() >= min(next_continue_refresh, next_metadata_refresh)
+        # Count/metadata work runs only after visible containers finish updating.
+        # Count rebuilds may start while the user navigates; making them require
+        # ten idle seconds caused the white cards never to return in normal use.
+        now = time.monotonic()
+        continue_due = now >= next_continue_refresh
+        metadata_due = now >= next_metadata_refresh
+        maintenance_due = continue_due or metadata_due
         maintenance_ready = (maintenance_due and not xbmc.Player().isPlaying()
-                             and xbmc.getGlobalIdleTime() >= 10
                              and not xbmc.getCondVisibility("Window.IsActive(busydialog) | Window.IsActive(contextmenu) | Window.IsActive(selectdialog)"))
         if maintenance_ready:
             maintenance_controls = (301, *range(501, 511))
@@ -685,11 +721,11 @@ def main():
                 maintenance_controls += (int(focused_control),)
             maintenance_ready = not any(xbmc.getCondVisibility("Container(%d).IsUpdating" % control)
                                         for control in maintenance_controls)
-        if maintenance_ready and time.monotonic() >= next_continue_refresh:
+        if maintenance_ready and continue_due:
             next_continue_refresh = time.monotonic() + 300
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_continue_metadata)")
 
-        elif maintenance_ready and time.monotonic() >= next_metadata_refresh:
+        elif maintenance_ready and metadata_due and xbmc.getGlobalIdleTime() >= 10:
             next_metadata_refresh = time.monotonic() + 3600
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_watchlist_metadata)")
 

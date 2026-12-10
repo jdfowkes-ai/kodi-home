@@ -64,6 +64,19 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.store.save_playback(watched, 100, 100, completed=True)
         self.assertEqual(self.store.list_local_progress(), [])
 
+    def test_completion_atomically_closes_every_episode_alias(self):
+        first = self.item(7)
+        second = dict(first, item_key="episode:alias:7")
+        self.store.save_playback(first, 300, 1200)
+        self.store.save_playback(second, 400, 1200)
+        self.store.save_playback(first, 1200, 1200, completed=True)
+        self.assertEqual(self.store.list_local_progress(), [])
+        states = {row["state"] for row in self.store.list_widget_playback()
+                  if row.get("show_title") == first["show_title"] and
+                  row.get("season") == first["season"] and
+                  row.get("episode") == first["episode"]}
+        self.assertEqual(states, {"completed"})
+
     def test_next_episode_does_not_duplicate_in_progress_episode(self):
         current, upcoming = self.item(1), self.item(2)
         self.store.save_playback(current, 95, 100, completed=True)

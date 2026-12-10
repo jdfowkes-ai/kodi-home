@@ -740,6 +740,34 @@ class LocalStore:
                                (item["item_key"],))
             if completed:
                 watched_at = time.time_ns()
+                # A provider can expose the same title under more than one
+                # stable key. Complete every matching alias atomically so an
+                # older in-progress copy cannot survive in Continue Watching.
+                if item["media_type"] == "episode":
+                    connection.execute("""
+                        UPDATE playback_progress
+                        SET state='completed', updated_at=?
+                        WHERE media_type='episode'
+                          AND lower(trim(show_title))=lower(trim(?))
+                          AND season=? AND episode=?
+                    """, (watched_at, item.get("show_title", ""),
+                          item.get("season"), item.get("episode")))
+                    connection.execute("""
+                        DELETE FROM next_episode_items
+                        WHERE item_key=? OR
+                              (lower(trim(show_title))=lower(trim(?))
+                               AND season=? AND episode=?)
+                    """, (item["item_key"], item.get("show_title", ""),
+                          item.get("season"), item.get("episode")))
+                else:
+                    connection.execute("""
+                        UPDATE playback_progress
+                        SET state='completed', updated_at=?
+                        WHERE media_type='movie'
+                          AND lower(trim(title))=lower(trim(?))
+                          AND (year=? OR COALESCE(year,0)=0 OR COALESCE(?,0)=0)
+                    """, (watched_at, item.get("title", ""), item.get("year"),
+                          item.get("year")))
                 connection.execute("""
                     INSERT INTO watched_history
                     (playback_id, item_key, media_type, title, show_title, year,

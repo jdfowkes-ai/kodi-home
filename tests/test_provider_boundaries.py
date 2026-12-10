@@ -9,6 +9,43 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertNotIn('"action": "episodes", "tvshowtitle"', source)
         self.assertIn('"info": "episodes", "tmdb_type": "tv"', source)
 
+    def test_stream_switch_uses_umbrella_native_source_selector(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('"action": "alterSources"', source)
+        self.assertIn('xbmc.executebuiltin("RunPlugin(%s)" % path)', source)
+        self.assertNotIn('query.update({"action": "play_Item", "rescrape": "true", "select": "0"})', source)
+
+    def test_continue_count_rebuild_is_not_blocked_by_navigation_idle(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("next_continue_refresh = time.monotonic() + 12", source)
+        self.assertIn("if maintenance_ready and continue_due:", source)
+
+    def test_remaining_count_uses_watch_position_not_entire_catalogue(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("boundary = watch_position or anchor_position", source)
+        self.assertIn("after_history = coordinate > boundary", source)
+        self.assertIn("current_unfinished", source)
+
+    def test_player_disappearance_waits_for_completion_callback(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("now - self.not_playing_since >= 2.0", source)
+        self.assertIn("position = float(self.player.getTime())", source)
+
+    def test_completion_revision_precedes_optional_next_episode_work(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        save_start = source.index("    def _save(self, event):")
+        queue_start = source.index("    def _queue_next(self, item):", save_start)
+        block = source[save_start:queue_start]
+        revision = block.index('setProperty("KodiHome.PlaybackRevision"')
+        queue = block.index('self._queue_next(event["item"])')
+        self.assertLess(revision, queue)
+        self.assertIn("next episode preparation failed after completion", block)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,13 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("next_continue_refresh = time.monotonic() + 12", source)
         self.assertIn("if maintenance_ready and continue_due:", source)
 
+    def test_remaining_count_uses_watch_position_not_entire_catalogue(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("boundary = watch_position or anchor_position", source)
+        self.assertIn("after_history = coordinate > boundary", source)
+        self.assertIn("current_unfinished", source)
+
 
 if __name__ == "__main__":
     unittest.main()

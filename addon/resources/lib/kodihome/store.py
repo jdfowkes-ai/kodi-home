@@ -856,6 +856,13 @@ class LocalStore:
         if item.get("media_type") != "episode" or not item.get("item_key"):
             raise ValueError("Invalid next episode")
         with self._connection() as connection:
+            # Keep one current queued replacement per series. Successive
+            # completions previously left multiple unstarted posters, all with
+            # no progress bar, beside the newest episode.
+            connection.execute("""
+                DELETE FROM next_episode_items
+                WHERE lower(trim(show_title))=lower(trim(?)) AND item_key<>?
+            """, (item.get("show_title") or "", item["item_key"]))
             connection.execute("""
                 INSERT INTO next_episode_items
                 (item_key, source_item_key, kodi_db_id, title, show_title, year,
@@ -988,7 +995,18 @@ class LocalStore:
                                 WHERE h.item_key=n.item_key)
                 ORDER BY n.updated_at DESC, n.item_key
             """).fetchall()
-        return [dict(row) for row in rows]
+        # Hide existing legacy duplicates immediately. The next save for that
+        # series permanently removes them through save_next_episode above.
+        result, seen_shows = [], set()
+        for row in rows:
+            item = dict(row)
+            show = " ".join(str(item.get("show_title") or "").casefold().split())
+            if show and show in seen_shows:
+                continue
+            if show:
+                seen_shows.add(show)
+            result.append(item)
+        return result
 
     def list_series_progress(self):
         with self._connection() as connection:

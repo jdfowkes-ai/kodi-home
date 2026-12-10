@@ -2510,8 +2510,11 @@ def _history_remaining_episodes(row, cached_only=False):
         })
         seasons = _rpc("Files.GetDirectory", {"directory": seasons_path,
             "properties": ["season", "premiered"]}).get("files", [])
+        # Seasons behind the local watch position cannot contribute to the
+        # remaining count. Skipping them prevents dozens of provider calls for
+        # long-running shows while the home screen is being navigated.
         season_numbers = sorted({int(item.get("season") or 0) for item in seasons
-                                 if int(item.get("season") or 0) > 0})
+                                 if int(item.get("season") or 0) >= boundary[0]})
         if not season_numbers:
             return STORE.get_series_episode_count(show)
         today = date.today().isoformat()

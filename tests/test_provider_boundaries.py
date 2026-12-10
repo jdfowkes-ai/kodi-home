@@ -28,6 +28,7 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("boundary = watch_position or anchor_position", source)
         self.assertIn("after_history = coordinate > boundary", source)
         self.assertIn("current_unfinished", source)
+        self.assertIn('int(item.get("season") or 0) >= boundary[0]', source)
 
     def test_player_disappearance_waits_for_completion_callback(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(

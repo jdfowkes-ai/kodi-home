@@ -29,6 +29,23 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("after_history = coordinate > boundary", source)
         self.assertIn("current_unfinished", source)
 
+    def test_player_disappearance_waits_for_completion_callback(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("now - self.not_playing_since >= 2.0", source)
+        self.assertIn("position = float(self.player.getTime())", source)
+
+    def test_completion_revision_precedes_optional_next_episode_work(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        save_start = source.index("    def _save(self, event):")
+        queue_start = source.index("    def _queue_next(self, item):", save_start)
+        block = source[save_start:queue_start]
+        revision = block.index('setProperty("KodiHome.PlaybackRevision"')
+        queue = block.index('self._queue_next(event["item"])')
+        self.assertLess(revision, queue)
+        self.assertIn("next episode preparation failed after completion", block)
+
 
 if __name__ == "__main__":
     unittest.main()

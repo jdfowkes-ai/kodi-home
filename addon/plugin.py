@@ -2561,11 +2561,12 @@ def _history_remaining_episodes(row, cached_only=False):
         return None
     completed = STORE.list_completed_episode_coordinates(show)
     anchor_position = (int(anchor[0]), int(anchor[1]))
-    # History is a position, not a complete inventory. Counting every old
-    # episode Kodi Home has never recorded makes established shows appear
-    # almost entirely unwatched. Include the current unfinished episode and
-    # every released episode after the last completed one, across seasons.
-    boundary = STORE.get_series_history_start(show) or anchor_position
+    # The badge is a forward-looking queue from the user's current watch
+    # position, not an audit of gaps in their older history. Start at the
+    # highest locally tracked episode. A completed anchor is removed by the
+    # completed set; an in-progress anchor remains included. Later released
+    # seasons are still included by the provider walk below.
+    boundary = anchor_position
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
         return cached

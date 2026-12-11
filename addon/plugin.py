@@ -2119,6 +2119,7 @@ def _progress_widget(params):
     cache_key = "KodiHome.FeedCache.%d" % (int(digest[:8], 16) % 16)
     home = xbmcgui.Window(10000)
     rows = None
+    disk_age = None
     manual = str(params.get("khrefresh") or "")
     if path.startswith("plugin://") and not manual:
         try:
@@ -2128,6 +2129,18 @@ def _progress_widget(params):
                 if not isinstance(rows, list):
                     rows = None
         except (ValueError, TypeError):
+            rows = None
+    cache_dir = xbmcvfs.translatePath("special://profile/addon_data/%s/feed-cache" % ADDON_ID)
+    cache_file = os.path.join(cache_dir, digest + ".json")
+    if rows is None and path.startswith("plugin://") and not manual:
+        try:
+            with open(cache_file, "r", encoding="utf-8") as stream:
+                saved = json.load(stream)
+            disk_age = time.time() - float(saved.get("time") or 0)
+            if (saved.get("digest") == digest and 0 <= disk_age < 24 * 60 * 60
+                    and isinstance(saved.get("rows"), list)):
+                rows = saved["rows"]
+        except (OSError, ValueError, TypeError):
             rows = None
     try:
         if rows is None:
@@ -2147,11 +2160,23 @@ def _progress_widget(params):
                         home.setProperty(cache_key, payload)
                 except (ValueError, TypeError):
                     pass
+                try:
+                    os.makedirs(cache_dir, exist_ok=True)
+                    with open(cache_file, "w", encoding="utf-8") as stream:
+                        json.dump({"digest": digest, "time": time.time(), "rows": rows}, stream,
+                                  ensure_ascii=False, separators=(",", ":"))
+                except (OSError, ValueError, TypeError):
+                    pass
     except Exception as exc:
         xbmc.log("Kodi Home: app feed listing failed: %s" % exc, xbmc.LOGWARNING)
         _notify("Couldn't load this app's feed")
         _finish()
         return
+    if disk_age is not None and disk_age >= 5 * 60:
+        delay = 20 + int(digest[:4], 16) % 36
+        command = "RunPlugin(%s)" % _url(action="refresh_feed_cache", path=path)
+        xbmc.executebuiltin("AlarmClock(KodiHomeFeed%s,%s,00:%02d,silent)" %
+                            (digest[:8], command, delay))
     for row in rows:
         title = str(row.get("title") or row.get("label") or "").strip()
         target = str(row.get("file") or "").strip()
@@ -2185,6 +2210,29 @@ def _progress_widget(params):
         _video_item(title or "Untitled", target, info, art=art, folder=is_folder,
                     imdb_rating=imdb.get("rating") if isinstance(imdb, dict) else None)
     _finish()
+
+
+def _refresh_feed_cache(params):
+    """Refresh one persisted external feed without rebuilding a visible row."""
+    path = str(params.get("path") or "").strip()
+    if not _valid_hero_source(path) or "plugin.video.kodihome" in path.lower():
+        return
+    digest = hashlib.sha256(path.encode("utf-8")).hexdigest()
+    try:
+        rows = _rpc("Files.GetDirectory", {
+            "directory": path, "media": "video",
+            "properties": ["title", "thumbnail", "art", "plot", "year", "genre",
+                           "rating", "runtime", "season", "episode", "showtitle",
+                           "playcount", "mpaa", "ratings", "uniqueid"],
+        }).get("files", [])
+        if rows:
+            cache_dir = xbmcvfs.translatePath("special://profile/addon_data/%s/feed-cache" % ADDON_ID)
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(os.path.join(cache_dir, digest + ".json"), "w", encoding="utf-8") as stream:
+                json.dump({"digest": digest, "time": time.time(), "rows": rows}, stream,
+                          ensure_ascii=False, separators=(",", ":"))
+    except Exception as exc:
+        xbmc.log("Kodi Home: background feed refresh failed: %s" % exc, xbmc.LOGDEBUG)
 
 
 def _valid_hero_source(path):
@@ -2482,16 +2530,12 @@ def _decode_row(row):
 def _series_tmdb_id(row):
     """Recover the parent-series TMDb id from every durable source we keep."""
     metadata = row.get("metadata") or {}
-    candidates = [metadata.get("series_ids") or {}, metadata.get("uniqueid") or {}]
+    candidates = [metadata.get("series_ids") or {}]
     try:
         source = json.loads(row.get("source_metadata_json") or "{}")
-        candidates.extend((source.get("series_ids") or {}, source.get("uniqueid") or {}))
+        candidates.append(source.get("series_ids") or {})
     except (TypeError, ValueError):
         pass
-    for ids in candidates:
-        value = str((ids or {}).get("tmdb") or "").strip()
-        if value.isdigit():
-            return value
     try:
         query = parse_qs(urlparse(str(row.get("file_path") or "")).query)
         for key in ("tmdb", "tmdb_id", "tvshow_tmdb", "tmdbId"):
@@ -2500,6 +2544,10 @@ def _series_tmdb_id(row):
                 return value
     except (TypeError, ValueError):
         pass
+    for ids in candidates:
+        value = str((ids or {}).get("tmdb") or "").strip()
+        if value.isdigit():
+            return value
     return ""
 
 
@@ -3524,7 +3572,12 @@ def main():
         # percent escapes and nested query rather than parsing them as ours.
         source = raw_query[len(raw_prefix):]
         source = re.sub(r"(?:&(?:khprogress|khrefresh|revision)=[0-9]+)+$", "", source)
-        params = {"action": "progress_widget", "path": source}
+        nested = urlparse(source)
+        if nested.netloc == ADDON_ID:
+            nested_query = parse_qs(nested.query)
+            params = {key: values[0] for key, values in nested_query.items() if values}
+        else:
+            params = {"action": "progress_widget", "path": source}
     action = params.get("action", "root")
 
     # Compatibility for widgets created by the older local-list routes.
@@ -3537,6 +3590,8 @@ def main():
         _progress_sources(params)
     elif action == "progress_widget":
         _progress_widget(params)
+    elif action == "refresh_feed_cache":
+        _refresh_feed_cache(params)
     elif action == "playback_diagnostics":
         _playback_diagnostics()
     elif action == "diagnostics":

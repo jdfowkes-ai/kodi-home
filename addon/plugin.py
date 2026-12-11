@@ -5,7 +5,6 @@ import base64
 import hashlib
 import json
 import os
-import random
 import re
 import sys
 import time
@@ -28,12 +27,21 @@ ADDON_ID = "plugin.video.kodihome"
 PLUGIN_URL = "plugin://%s/" % ADDON_ID
 YOUTUBE_PUBLIC_FEED_PATH = "plugin://plugin.video.youtube/special/popular_right_now"
 BBC_IPLAYER_POPULAR_FEED_PATH = "plugin://plugin.video.iplayerwww/?mode=105"
-UMBRELLA_PROGRESS_PATH = "plugin://plugin.video.umbrella/?action=local_shows_progress&url=localprogress"
 APP_FEED_PATH_RE = re.compile(r"^plugin://[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./%?=&+%-]*)?$")
 HANDLE = int(sys.argv[1])
+PLUGIN_STARTED = time.perf_counter()
 
 
-APP_LIBRARY_FANART_CACHE_SECONDS = 6 * 60 * 60
+def _perf(event, started=None, **fields):
+    """Write one compact performance record only while Kodi debug is enabled."""
+    if not xbmc.getCondVisibility("System.GetBool(debug.showloginfo)"):
+        return
+    if started is not None:
+        fields["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 1)
+    payload = " ".join("%s=%s" % (key, str(value).replace(" ", "_"))
+                       for key, value in sorted(fields.items()))
+    xbmc.log("Kodi Home PERF event=%s%s" % (event, (" " + payload) if payload else ""),
+             xbmc.LOGINFO)
 
 
 APP_BACKGROUND_STUDIO_MATCHERS = {
@@ -83,13 +91,6 @@ def _app_match_terms(app):
         # Older saved app rows can retain the package name as their title.
         package_matcher = APP_PACKAGE_MATCHER_NAMES.get(app_name, "")
     return APP_BACKGROUND_STUDIO_MATCHERS.get(package_matcher, ())
-
-
-def _app_library_feed_path(app):
-    """Return a distinct Kodi-library feed for apps with known studio metadata."""
-    if not _app_match_terms(app) and not _app_selected_studios(app):
-        return ""
-    return _url(action="app_library_feed", package=app.get("package_name", ""))
 
 
 def _app_spotlight_feed_path(app):
@@ -607,11 +608,6 @@ def _umbrella_toggle_folder(params, show=False):
     _finish()
 
 
-def _umbrella_folder_widget_disabled():
-    _notify("Umbrella folder filtering is paused after a Kodi crash")
-    _finish()
-
-
 def _default_app_feed(app):
     """Return the matching Umbrella network feed for a streaming app."""
     title_key = re.sub(r"[^a-z0-9]+", "", str(app.get("title") or "").casefold())
@@ -1105,113 +1101,6 @@ def _app_art(app, fallback_fanart=""):
         "clearlogo": _app_clearlogo(app),
         "fanart": app.get("fanart_path") or fallback_fanart,
     })
-
-
-def _library_service_candidates():
-    """Return cached Kodi artwork without blocking home-widget loading on a library scan."""
-    profile = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
-    cache_path = os.path.join(profile, "app-library-fanart-cache.json")
-    try:
-        if os.path.isfile(cache_path) and time.time() - os.path.getmtime(cache_path) < APP_LIBRARY_FANART_CACHE_SECONDS:
-            with open(cache_path, "r", encoding="utf-8") as handle:
-                cached = json.load(handle)
-            if isinstance(cached, list):
-                return cached
-    except Exception as exc:
-        xbmc.log("Kodi Home: app fanart cache read failed: %s" % exc, xbmc.LOGDEBUG)
-
-    # The service refreshes this cache in the background after Kodi has settled.
-    return []
-
-def _matching_app_fanart_matches(app, candidates):
-    """Return unique fanart URLs from the selected app studio matches."""
-    matches = []
-    for entry in _matching_app_studio_entries(app, candidates):
-        fanart = (entry.get("art") or {}).get("fanart")
-        if fanart and fanart not in matches:
-            matches.append(fanart)
-    return matches
-
-
-def _matching_app_studio_entries(app, candidates):
-    """Match library titles by chosen exact studios or provider aliases."""
-    selected = {studio.casefold() for studio in _app_selected_studios(app)}
-    terms = _app_match_terms(app)
-    if not selected and not terms:
-        return []
-    matches = []
-    for entry in candidates:
-        studios = entry.get("studio") or []
-        if not isinstance(studios, (list, tuple)):
-            studios = [studios]
-        normalized = [str(studio).strip().casefold() for studio in studios if str(studio).strip()]
-        if selected:
-            matched = any(studio in selected for studio in normalized)
-        else:
-            studio_text = " ".join(normalized)
-            matched = any(term in studio_text for term in terms)
-        if matched:
-            matches.append(entry)
-    return matches
-
-
-def _matching_app_fanart(app, candidates):
-    if app.get("fanart_path"):
-        return ""
-    matches = _matching_app_fanart_matches(app, candidates)
-    return random.choice(matches) if matches else ""
-
-
-def _matching_app_fanart_folder(app, candidates):
-    """Cache a small rotating set of matching Kodi-library fanart for the skin."""
-    if app.get("fanart_path") or app.get("fanart_folder_path"):
-        return ""
-
-    matches = _matching_app_fanart_matches(app, candidates)
-    if not matches:
-        return ""
-
-    package_name = str(app.get("package_name") or "")
-    if not ANDROID_PACKAGE_RE.fullmatch(package_name):
-        return ""
-
-    profile = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
-    app_key = hashlib.sha1(package_name.encode("utf-8")).hexdigest()[:16]
-    folder = os.path.join(profile, "app-backgrounds", app_key)
-    try:
-        if not xbmcvfs.mkdirs(folder) and not xbmcvfs.exists(folder):
-            return ""
-        existing_dirs, existing_files = xbmcvfs.listdir(folder)
-        cached_count = len(existing_files)
-        existing_names = set(existing_files)
-        for fanart in random.sample(matches, len(matches)):
-            if cached_count >= 12:
-                break
-            extension = os.path.splitext(urlparse(fanart).path)[1].lower()
-            if extension not in (".jpg", ".jpeg", ".png", ".webp"):
-                extension = ".jpg"
-            filename = hashlib.sha1(fanart.encode("utf-8")).hexdigest() + extension
-            if filename in existing_names:
-                continue
-            destination = os.path.join(folder, filename)
-            if xbmcvfs.exists(destination):
-                continue
-            try:
-                if xbmcvfs.copy(fanart, destination):
-                    cached_count += 1
-                    existing_names.add(filename)
-            except Exception as exc:
-                xbmc.log(
-                    "Kodi Home: could not cache app fanart %s: %s" % (fanart, exc),
-                    xbmc.LOGDEBUG,
-                )
-        return folder if cached_count else ""
-    except Exception as exc:
-        xbmc.log(
-            "Kodi Home: could not prepare rotating app fanart: %s" % exc,
-            xbmc.LOGDEBUG,
-        )
-        return ""
 
 
 def _app_folder(label, target, context=None):
@@ -2113,6 +2002,7 @@ def _progress_sources(params):
 
 def _progress_widget(params):
     """Opt-in external widget with local playback indicators."""
+    started = time.perf_counter()
     path = str(params.get("path") or "").strip()
     if not _valid_hero_source(path) or "plugin.video.kodihome" in path.lower():
         _notify("Invalid app content feed")
@@ -2125,6 +2015,7 @@ def _progress_widget(params):
     cache_key = "KodiHome.FeedCache.%d" % (int(digest[:8], 16) % 16)
     home = xbmcgui.Window(10000)
     rows = None
+    cache_source = "miss"
     disk_age = None
     manual = str(params.get("khrefresh") or "")
     if path.startswith("plugin://") and not manual:
@@ -2134,6 +2025,8 @@ def _progress_widget(params):
                 rows = cached.get("rows")
                 if not isinstance(rows, list):
                     rows = None
+                else:
+                    cache_source = "memory"
         except (ValueError, TypeError):
             rows = None
     cache_dir = xbmcvfs.translatePath("special://profile/addon_data/%s/feed-cache" % ADDON_ID)
@@ -2146,10 +2039,12 @@ def _progress_widget(params):
             if (saved.get("digest") == digest and 0 <= disk_age < 24 * 60 * 60
                     and isinstance(saved.get("rows"), list)):
                 rows = saved["rows"]
+                cache_source = "disk"
         except (OSError, ValueError, TypeError):
             rows = None
     try:
         if rows is None:
+            cache_source = "provider"
             rows = _rpc("Files.GetDirectory", {
                 "directory": path,
                 "media": "video",
@@ -2215,6 +2110,7 @@ def _progress_widget(params):
             info["dbid"] = row["id"]
         _video_item(title or "Untitled", target, info, art=art, folder=is_folder,
                     imdb_rating=imdb.get("rating") if isinstance(imdb, dict) else None)
+    _perf("widget", started, source=cache_source, rows=len(rows), path=path[:96])
     _finish()
 
 
@@ -2476,53 +2372,6 @@ def _watchlist():
     _finish()
 
 
-def _umbrella_progress_metadata():
-    """Return Umbrella's enriched in-progress show items indexed by stable IDs."""
-    try:
-        result = _rpc(
-            "Files.GetDirectory",
-            {
-                "directory": UMBRELLA_PROGRESS_PATH,
-                "media": "video",
-                "properties": [
-                    "title", "year", "premiered", "plot", "genre", "art",
-                    "uniqueid",
-                ],
-            },
-        )
-    except Exception as exc:
-        xbmc.log("Kodi Home: could not read Umbrella progress metadata: %s" % exc, xbmc.LOGDEBUG)
-        return {}
-    indexed = {}
-    for item in result.get("files", []):
-        unique = item.get("uniqueid") or {}
-        for key in ("imdb", "tmdb", "tvdb"):
-            value = str(unique.get(key) or "").strip()
-            if value:
-                indexed[(key, value)] = item
-    return indexed
-
-
-def _library_show_metadata():
-    """Return Kodi library shows indexed by IMDb, TMDb and TVDb IDs."""
-    try:
-        result = _rpc(
-            "VideoLibrary.GetTVShows",
-            {"properties": ["title", "year", "premiered", "plot", "genre", "art", "uniqueid"]},
-        )
-    except Exception as exc:
-        xbmc.log("Kodi Home: could not read TV library metadata: %s" % exc, xbmc.LOGDEBUG)
-        return {}
-    indexed = {}
-    for item in result.get("tvshows", []):
-        unique = item.get("uniqueid") or {}
-        for key in ("imdb", "tmdb", "tvdb"):
-            value = str(unique.get(key) or "").strip()
-            if value:
-                indexed[(key, value)] = item
-    return indexed
-
-
 def _decode_row(row):
     result = dict(row)
     for source, target in (("art_json", "art"), ("metadata_json", "metadata")):
@@ -2591,6 +2440,7 @@ def _search_series_tmdb_id(row):
 
 def _history_remaining_episodes(row, cached_only=False):
     """Count released episodes from Kodi Home's own watch position forward."""
+    started = time.perf_counter()
     show = row.get("show_title") or ""
     if cached_only:
         return _cached_series_count(show)
@@ -2654,6 +2504,8 @@ def _history_remaining_episodes(row, cached_only=False):
         STORE.save_series_episode_count(show, remaining)
         if previous != remaining:
             xbmcgui.Window(10000).setProperty("KodiHome.PlaybackRevision", str(time.time_ns()))
+        _perf("episode_count", started, show=show[:64], remaining=remaining,
+              seasons=len(season_numbers))
         return remaining
     except Exception as exc:
         xbmc.log("Kodi Home: history remaining count failed for %s: %s" % (show, exc),
@@ -2810,6 +2662,7 @@ def _playback_diagnostics():
 
 
 def _continue_watching():
+    started = time.perf_counter()
     from resources.lib.kodihome import ordered_continue_rows
     seen = set()
     progress, queued = STORE.list_local_progress(), STORE.list_next_episodes()
@@ -2838,6 +2691,8 @@ def _continue_watching():
         calls = 1
     home.setProperty("KodiHome.CWCalls", str(calls))
     home.setProperty("KodiHome.CWDiagnostic", "Calls %d | Handle %s | Progress %d | Next %d | Emitted %d" % (calls, HANDLE, len(progress), len(queued), len(seen)))
+    _perf("continue_watching", started, progress=len(progress), queued=len(queued),
+          emitted=len(seen))
     _finish("videos")
 
 
@@ -3618,6 +3473,7 @@ def main():
         else:
             params = {"action": "progress_widget", "path": source}
     action = params.get("action", "root")
+    _perf("dispatch", action=action)
 
     # Compatibility for widgets created by the older local-list routes.
     if action == "list" and params.get("name") in ("continue", "up_next"):
@@ -3822,6 +3678,7 @@ def main():
     else:
         if HANDLE >= 0:
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
+    _perf("request", PLUGIN_STARTED, action=action)
 
 
 if __name__ == "__main__":

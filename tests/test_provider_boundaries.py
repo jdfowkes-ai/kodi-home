@@ -19,7 +19,7 @@ class ProviderBoundaryTests(unittest.TestCase):
     def test_continue_count_rebuild_is_not_blocked_by_navigation_idle(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")
-        self.assertIn("next_continue_refresh = time.monotonic() + 45", source)
+        self.assertIn("next_continue_refresh = time.monotonic() + 12", source)
         self.assertIn("continue_due and xbmc.getGlobalIdleTime() >= 3", source)
 
     def test_remaining_count_uses_current_watch_position_not_old_history_gaps(self):
@@ -67,7 +67,16 @@ class ProviderBoundaryTests(unittest.TestCase):
             encoding="utf-8")
         self.assertIn("feed-cache", plugin)
         self.assertIn('action="refresh_feed_cache"', plugin)
-        self.assertIn("action=progress_widget_raw&amp;path={widget_path}", overlay)
+        self.assertIn('<condition>{item_path}&lt;&lt;plugin://script.skinvariables/</condition>', overlay)
+        self.assertIn('<value>{widget_path}</value>', overlay)
+        self.assertIn('<condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/</condition>', overlay)
+
+    def test_skin_variables_widgets_bypass_nested_kodi_home_provider(self):
+        overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
+            encoding="utf-8")
+        self.assertIn('{widget_content_path}</content>', overlay)
+        self.assertIn('<condition>{item_path}&lt;&lt;plugin://script.skinvariables/</condition>', overlay)
+        self.assertNotIn('plugin://plugin.video.kodihome/?action=progress_widget_raw&amp;amp;path={widget_path}', overlay)
 
     def test_widget_proxy_uses_only_valid_files_directory_properties(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(

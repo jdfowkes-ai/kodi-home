@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Pre-widget-reset recovery release 0.5.66. -->
+<!-- Native widget loading and performance telemetry release. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
-       version="0.5.173"
+       version="0.5.174"
        provider-name="jdfowkes-ai">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />

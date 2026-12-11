@@ -710,6 +710,12 @@ def _cached_series_count(title):
 def _video_item(label, target, info, art=None, context=None, folder=False, properties=None, resume=None, imdb_rating=None):
     item = xbmcgui.ListItem(label=label)
     info = dict(info)
+    # Kodi 22 rejects the old setInfo key `showtitle` and logs one error for
+    # every widget item. Normalise it centrally so cached Umbrella and Skin
+    # Variables rows do not create hundreds of errors while navigating Home.
+    show_title = info.pop("showtitle", None)
+    if show_title and not info.get("tvshowtitle"):
+        info["tvshowtitle"] = show_title
     runtime = info.pop("runtime", None)
     if runtime and not info.get("duration"):
         info["duration"] = runtime
@@ -2551,6 +2557,38 @@ def _series_tmdb_id(row):
     return ""
 
 
+def _search_series_tmdb_id(row):
+    """Resolve a missing legacy parent id without accepting a title mismatch."""
+    show = str(row.get("show_title") or "").strip()
+    if not show:
+        return ""
+    try:
+        directory = "plugin://plugin.video.themoviedb.helper/?" + urlencode({
+            "info": "search", "type": "tv", "query": show, "widget": "true",
+        })
+        results = _rpc("Files.GetDirectory", {
+            "directory": directory,
+            "properties": ["title", "showtitle", "year", "premiered", "uniqueid"],
+        }).get("files", [])
+        normalise = lambda value: " ".join(str(value or "").casefold().split())
+        expected = normalise(show)
+        expected_year = str((row.get("metadata") or {}).get("series_year") or "")[:4]
+        matches = [item for item in results
+                   if normalise(item.get("showtitle") or item.get("title")) == expected]
+        if expected_year:
+            dated = [item for item in matches
+                     if str(item.get("year") or item.get("premiered") or "")[:4] == expected_year]
+            matches = dated or matches
+        if len(matches) == 1:
+            value = str((matches[0].get("uniqueid") or {}).get("tmdb") or "").strip()
+            if value.isdigit():
+                return value
+    except Exception as exc:
+        xbmc.log("Kodi Home: parent series search failed for %s: %s" % (show, exc),
+                 xbmc.LOGDEBUG)
+    return ""
+
+
 def _history_remaining_episodes(row, cached_only=False):
     """Count released episodes from Kodi Home's own watch position forward."""
     show = row.get("show_title") or ""
@@ -2570,7 +2608,7 @@ def _history_remaining_episodes(row, cached_only=False):
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
         return cached
-    tmdb_id = _series_tmdb_id(row)
+    tmdb_id = _series_tmdb_id(row) or _search_series_tmdb_id(row)
     if not tmdb_id.isdigit():
         return STORE.get_series_episode_count(show)
     try:

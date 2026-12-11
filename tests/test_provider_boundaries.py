@@ -38,6 +38,21 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('query.get(key)', source)
         self.assertIn('tmdb_id = _series_tmdb_id(row)', source)
 
+    def test_missing_parent_id_uses_title_validated_series_search(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _search_series_tmdb_id(row):", source)
+        self.assertIn('"info": "search", "type": "tv", "query": show', source)
+        self.assertIn("if len(matches) == 1:", source)
+        self.assertIn("_series_tmdb_id(row) or _search_series_tmdb_id(row)", source)
+
+    def test_legacy_showtitle_is_normalised_before_kodi_setinfo(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        block = source[source.index("def _video_item"):source.index("def _normalise_identity")]
+        self.assertIn('info.pop("showtitle", None)', block)
+        self.assertIn('info["tvshowtitle"] = show_title', block)
+
     def test_episode_tmdb_id_is_not_mistaken_for_parent_series(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")

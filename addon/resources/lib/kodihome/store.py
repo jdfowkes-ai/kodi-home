@@ -356,7 +356,11 @@ class LocalStore:
                 # v14 changed the meaning to watch-position-forward but could
                 # retain a six-hour value calculated by the older algorithm.
                 connection.execute("DELETE FROM series_episode_counts")
-                connection.execute("PRAGMA user_version = 17")
+            if schema_version < 18:
+                # v17 counted from the earliest observed episode and included
+                # historical gaps behind the current watch position.
+                connection.execute("DELETE FROM series_episode_counts")
+                connection.execute("PRAGMA user_version = 18")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.

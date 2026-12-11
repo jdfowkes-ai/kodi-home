@@ -22,10 +22,11 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("next_continue_refresh = time.monotonic() + 45", source)
         self.assertIn("continue_due and xbmc.getGlobalIdleTime() >= 3", source)
 
-    def test_remaining_count_uses_personal_history_start_not_entire_catalogue(self):
+    def test_remaining_count_uses_current_watch_position_not_old_history_gaps(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")
-        self.assertIn("boundary = STORE.get_series_history_start(show) or anchor_position", source)
+        self.assertIn("boundary = anchor_position", source)
+        self.assertNotIn("boundary = STORE.get_series_history_start(show)", source)
         self.assertIn("after_history = coordinate >= boundary", source)
         self.assertIn("current_unfinished", source)
         self.assertIn('int(item.get("season") or 0) >= boundary[0]', source)

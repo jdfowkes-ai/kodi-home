@@ -989,26 +989,6 @@ class LocalStore:
             """, (title,)).fetchone()
         return (int(row[0]), int(row[1])) if row else None
 
-    def get_series_history_start(self, show_title):
-        """Earliest regular episode Kodi Home has actually observed."""
-        title = " ".join(str(show_title or "").split())
-        if not title:
-            return None
-        with self._connection() as connection:
-            row = connection.execute("""
-                SELECT season, episode FROM (
-                    SELECT season, episode FROM watched_history
-                    WHERE media_type='episode' AND season>0 AND episode>0
-                      AND lower(trim(show_title))=lower(trim(?))
-                    UNION ALL
-                    SELECT season, episode FROM playback_progress
-                    WHERE media_type='episode' AND season>0 AND episode>0
-                      AND lower(trim(show_title))=lower(trim(?))
-                )
-                ORDER BY season ASC, episode ASC LIMIT 1
-            """, (title, title)).fetchone()
-        return (int(row[0]), int(row[1])) if row else None
-
     def list_next_episodes(self):
         with self._connection() as connection:
             rows = connection.execute("""

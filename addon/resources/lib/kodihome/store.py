@@ -352,11 +352,11 @@ class LocalStore:
             if schema_version == 13:
                 # Counts based on the highest episode omit earlier unwatched episodes.
                 connection.execute("DELETE FROM series_episode_counts")
-            if schema_version < 16:
+            if schema_version < 17:
                 # v14 changed the meaning to watch-position-forward but could
                 # retain a six-hour value calculated by the older algorithm.
                 connection.execute("DELETE FROM series_episode_counts")
-                connection.execute("PRAGMA user_version = 16")
+                connection.execute("PRAGMA user_version = 17")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.

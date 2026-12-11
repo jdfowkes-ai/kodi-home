@@ -2027,7 +2027,7 @@ def _app_filtered_feed(params):
             "properties": [
                 "title", "thumbnail", "art", "plot", "year",
                 "genre", "rating", "runtime", "season", "episode",
-                "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
+                "showtitle", "playcount", "mpaa", "uniqueid",
             ],
             }).get("files", [])
             if rows:
@@ -2150,7 +2150,7 @@ def _progress_widget(params):
                 "properties": [
                     "title", "thumbnail", "art", "plot", "year",
                     "genre", "rating", "runtime", "season", "episode",
-                    "showtitle", "playcount", "mpaa", "ratings", "uniqueid",
+                    "showtitle", "playcount", "mpaa", "uniqueid",
                 ],
                 }).get("files", [])
             if path.startswith("plugin://") and rows:
@@ -2223,7 +2223,7 @@ def _refresh_feed_cache(params):
             "directory": path, "media": "video",
             "properties": ["title", "thumbnail", "art", "plot", "year", "genre",
                            "rating", "runtime", "season", "episode", "showtitle",
-                           "playcount", "mpaa", "ratings", "uniqueid"],
+                           "playcount", "mpaa", "uniqueid"],
         }).get("files", [])
         if rows:
             cache_dir = xbmcvfs.translatePath("special://profile/addon_data/%s/feed-cache" % ADDON_ID)

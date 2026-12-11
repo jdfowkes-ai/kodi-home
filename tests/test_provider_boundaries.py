@@ -22,13 +22,20 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("next_continue_refresh = time.monotonic() + 45", source)
         self.assertIn("continue_due and xbmc.getGlobalIdleTime() >= 3", source)
 
-    def test_remaining_count_uses_watch_position_not_entire_catalogue(self):
+    def test_remaining_count_uses_personal_history_start_not_entire_catalogue(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")
-        self.assertIn("boundary = watch_position or anchor_position", source)
-        self.assertIn("after_history = coordinate > boundary", source)
+        self.assertIn("boundary = STORE.get_series_history_start(show) or anchor_position", source)
+        self.assertIn("after_history = coordinate >= boundary", source)
         self.assertIn("current_unfinished", source)
         self.assertIn('int(item.get("season") or 0) >= boundary[0]', source)
+
+    def test_parent_series_id_can_be_recovered_from_saved_route(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _series_tmdb_id(row):", source)
+        self.assertIn('query.get(key)', source)
+        self.assertIn('tmdb_id = _series_tmdb_id(row)', source)
 
     def test_player_disappearance_waits_for_completion_callback(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
@@ -53,10 +60,16 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("source_metadata = dict(item.get(\"metadata\") or {})", source)
         self.assertIn("metadata=source_metadata", source)
 
-    def test_row_reset_does_not_hold_navigation_for_half_a_second(self):
+    def test_row_reset_is_immediate_when_row_regains_focus(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")
-        self.assertIn("now - pending_resets[key] >= 0.05", source)
+        self.assertIn("now - pending_resets[key] >= 0", source)
+
+    def test_playback_revision_does_not_reload_every_widget_directory(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn('action == "continue_watching"', source)
+        self.assertNotIn('action in ("progress_widget", "watchlist_items"', source)
 
 
 if __name__ == "__main__":

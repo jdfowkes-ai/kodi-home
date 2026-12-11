@@ -793,8 +793,11 @@ def main():
                 from hashlib import sha256
                 source = urlsplit(path)
                 action = parse_qs(source.query).get("action", [""])[0]
+                # Native progress/count overlays are fed by ProgressSlot
+                # properties and do not need every widget directory rebuilt.
+                # Only Continue Watching changes membership after completion.
                 enriched = (source.scheme == "plugin" and source.netloc == "plugin.video.kodihome" and
-                            action in ("progress_widget", "watchlist_items", "watchlist_show", "library_items", "library_entry", "continue_watching"))
+                            action == "continue_watching")
                 if xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     continue
                 if enriched and revision:
@@ -848,7 +851,7 @@ def main():
                             pending_resets[(window_id, widget)] = now
                 key = (window_id, focused)
                 if key in pending_resets and not modal:
-                    if now - pending_resets[key] >= 0.05 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
+                    if now - pending_resets[key] >= 0 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
                         if xbmcgui.getCurrentWindowId() == window_id and xbmcgui.Window(window_id).getFocusId() == focused:
                             pending_resets.pop(key, None)
                             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % focused)

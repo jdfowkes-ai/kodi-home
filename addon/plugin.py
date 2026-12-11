@@ -2479,6 +2479,30 @@ def _decode_row(row):
     return result
 
 
+def _series_tmdb_id(row):
+    """Recover the parent-series TMDb id from every durable source we keep."""
+    metadata = row.get("metadata") or {}
+    candidates = [metadata.get("series_ids") or {}, metadata.get("uniqueid") or {}]
+    try:
+        source = json.loads(row.get("source_metadata_json") or "{}")
+        candidates.extend((source.get("series_ids") or {}, source.get("uniqueid") or {}))
+    except (TypeError, ValueError):
+        pass
+    for ids in candidates:
+        value = str((ids or {}).get("tmdb") or "").strip()
+        if value.isdigit():
+            return value
+    try:
+        query = parse_qs(urlparse(str(row.get("file_path") or "")).query)
+        for key in ("tmdb", "tmdb_id", "tvshow_tmdb", "tmdbId"):
+            value = str((query.get(key) or [""])[0]).strip()
+            if value.isdigit():
+                return value
+    except (TypeError, ValueError):
+        pass
+    return ""
+
+
 def _history_remaining_episodes(row, cached_only=False):
     """Count released episodes from Kodi Home's own watch position forward."""
     show = row.get("show_title") or ""
@@ -2488,19 +2512,16 @@ def _history_remaining_episodes(row, cached_only=False):
     if not anchor:
         return None
     completed = STORE.list_completed_episode_coordinates(show)
-    watch_position = STORE.get_series_watch_position(show)
     anchor_position = (int(anchor[0]), int(anchor[1]))
     # History is a position, not a complete inventory. Counting every old
     # episode Kodi Home has never recorded makes established shows appear
     # almost entirely unwatched. Include the current unfinished episode and
     # every released episode after the last completed one, across seasons.
-    boundary = watch_position or anchor_position
+    boundary = STORE.get_series_history_start(show) or anchor_position
     cached = STORE.get_series_episode_count(show, max_age_seconds=6 * 60 * 60)
     if cached is not None:
         return cached
-    metadata = row.get("metadata") or {}
-    ids = metadata.get("series_ids") or metadata.get("uniqueid") or {}
-    tmdb_id = str(ids.get("tmdb") or "")
+    tmdb_id = _series_tmdb_id(row)
     if not tmdb_id.isdigit():
         return STORE.get_series_episode_count(show)
     try:
@@ -2535,7 +2556,7 @@ def _history_remaining_episodes(row, cached_only=False):
                 coordinate = (int(episode.get("season") or season),
                               int(episode.get("episode") or 0))
                 premiered = str(episode.get("premiered") or "")[:10]
-                after_history = coordinate > boundary
+                after_history = coordinate >= boundary
                 current_unfinished = bool(anchor[2] and coordinate == anchor_position)
                 if (coordinate[0] > 0 and coordinate[1] > 0 and
                         coordinate not in completed and (after_history or current_unfinished) and

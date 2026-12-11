@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.120"
+CUSTOM_ADDON_VERSION = "0.5.121"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -1010,8 +1010,14 @@ def apply_overlay(skin_root: Path) -> None:
     # Standard rows are generated directly, not through Hub_Combined_Widget.
     row_template = skin_root / "shortcuts/generator/data/parts/widgets_row.xmltemplate"
     template = row_template.read_text(encoding="utf-8")
+    # Do not put Skin Variables' dynamic JSON providers through a second
+    # Python directory provider.  Kodi serialises those nested providers and
+    # the Home hub then waits behind every Umbrella widget before Originals,
+    # Documentary Shows, etc. can even start.  The setup rules below retain
+    # the native Skin Variables path and proxy only feeds that need Kodi Home
+    # progress enrichment/cache handling.
     template = template.replace('{widget_path}</content>',
-        'plugin://plugin.video.kodihome/?action=progress_widget_raw&amp;path={widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.{widget_id}),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
+        '{widget_content_path}</content>')
     row_template.write_text(template, encoding="utf-8")
     widgets = skin_root / "1080i/Includes_Widgets.xml"
     widget_source = widgets.read_text(encoding="utf-8")
@@ -1069,6 +1075,22 @@ def apply_overlay(skin_root: Path) -> None:
             <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/?action=app_group</condition>
             <value>{item_path}$INFO[Window(Home).Property(KodiHome.LauncherRevision.{widget_id}),&amp;amp;revision=,]</value>
         </rule>''', 1)
+    widget_path_end = source.index('</rules>', source.index(marker)) + len('</rules>')
+    source = source[:widget_path_end] + '''
+    <rules name="widget_content_path">
+        <rule>
+            <condition>{item_path}&lt;&lt;plugin://script.skinvariables/</condition>
+            <value>{widget_path}</value>
+        </rule>
+        <rule>
+            <condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/</condition>
+            <value>{widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.{widget_id}),&amp;amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;amp;khrefresh=,]</value>
+        </rule>
+        <rule>
+            <condition>True</condition>
+            <value>{widget_path}</value>
+        </rule>
+    </rules>''' + source[widget_path_end:]
     ET.fromstring(source)
     row_setup.write_text(source, encoding="utf-8")
 

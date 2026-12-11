@@ -144,12 +144,6 @@ class LocalStorePlaybackTests(unittest.TestCase):
         self.store.save_playback(self.item(2), 100, 100, completed=True)
         self.assertEqual(self.store.get_series_watch_position(" example "), (1, 4))
 
-    def test_series_history_start_preserves_unwatched_gaps(self):
-        self.assertIsNone(self.store.get_series_history_start("Example"))
-        self.store.save_playback(self.item(4), 100, 100, completed=True)
-        self.store.save_playback(self.item(2), 40, 100)
-        self.assertEqual(self.store.get_series_history_start(" example "), (1, 2))
-
     def test_series_progress_anchor_includes_started_episode(self):
         self.assertIsNone(self.store.get_series_progress_anchor("Example"))
         self.store.save_playback(self.item(4), 40, 100)

@@ -19,8 +19,8 @@ class ProviderBoundaryTests(unittest.TestCase):
     def test_continue_count_rebuild_is_not_blocked_by_navigation_idle(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")
-        self.assertIn("next_continue_refresh = time.monotonic() + 12", source)
-        self.assertIn("if maintenance_ready and continue_due:", source)
+        self.assertIn("next_continue_refresh = time.monotonic() + 45", source)
+        self.assertIn("continue_due and xbmc.getGlobalIdleTime() >= 3", source)
 
     def test_remaining_count_uses_watch_position_not_entire_catalogue(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
@@ -46,6 +46,17 @@ class ProviderBoundaryTests(unittest.TestCase):
         queue = block.index('self._queue_next(event["item"])')
         self.assertLess(revision, queue)
         self.assertIn("next episode preparation failed after completion", block)
+
+    def test_queued_episode_preserves_parent_series_identity(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("source_metadata = dict(item.get(\"metadata\") or {})", source)
+        self.assertIn("metadata=source_metadata", source)
+
+    def test_row_reset_does_not_hold_navigation_for_half_a_second(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("now - pending_resets[key] >= 0.05", source)
 
 
 if __name__ == "__main__":

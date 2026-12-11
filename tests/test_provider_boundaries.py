@@ -54,6 +54,14 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('action="refresh_feed_cache"', plugin)
         self.assertIn("action=progress_widget_raw&amp;path={widget_path}", overlay)
 
+    def test_widget_proxy_uses_only_valid_files_directory_properties(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        # Kodi rejects `ratings` as Item.Fields.Base in Files.GetDirectory.
+        # A rejected request leaves the persistent cache empty and causes the
+        # entire Home hub to retry all provider feeds on every load.
+        self.assertNotIn('"mpaa", "ratings", "uniqueid"', source)
+
     def test_navigation_does_not_spawn_python_on_focus_or_spotlight_up(self):
         overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
             encoding="utf-8")

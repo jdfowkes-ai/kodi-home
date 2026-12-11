@@ -360,7 +360,11 @@ class LocalStore:
                 # v17 counted from the earliest observed episode and included
                 # historical gaps behind the current watch position.
                 connection.execute("DELETE FROM series_episode_counts")
-                connection.execute("PRAGMA user_version = 18")
+            if schema_version < 19:
+                # Rebuild missing legacy counts now that parent series IDs can
+                # be resolved safely from a title-validated provider search.
+                connection.execute("DELETE FROM series_episode_counts")
+                connection.execute("PRAGMA user_version = 19")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.

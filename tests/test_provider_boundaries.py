@@ -37,6 +37,28 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('query.get(key)', source)
         self.assertIn('tmdb_id = _series_tmdb_id(row)', source)
 
+    def test_episode_tmdb_id_is_not_mistaken_for_parent_series(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        block = source[source.index("def _series_tmdb_id"):source.index("def _history_remaining_episodes")]
+        self.assertNotIn('metadata.get("uniqueid")', block)
+        self.assertIn('urlparse(str(row.get("file_path")', block)
+
+    def test_external_rows_use_persistent_stale_while_refreshing_cache(self):
+        plugin = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
+            encoding="utf-8")
+        self.assertIn("feed-cache", plugin)
+        self.assertIn('action="refresh_feed_cache"', plugin)
+        self.assertIn("action=progress_widget_raw&amp;path={widget_path}", overlay)
+
+    def test_navigation_does_not_spawn_python_on_focus_or_spotlight_up(self):
+        overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
+            encoding="utf-8")
+        self.assertNotIn("RunScript(special://home/addons/plugin.video.kodihome/service.py,spotlight_up)", overlay)
+        self.assertNotIn("?action=refresh_launcher&amp;group_id=$INFO", overlay)
+
     def test_player_disappearance_waits_for_completion_callback(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")

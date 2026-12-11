@@ -352,11 +352,11 @@ class LocalStore:
             if schema_version == 13:
                 # Counts based on the highest episode omit earlier unwatched episodes.
                 connection.execute("DELETE FROM series_episode_counts")
-            if schema_version < 15:
+            if schema_version < 16:
                 # v14 changed the meaning to watch-position-forward but could
                 # retain a six-hour value calculated by the older algorithm.
                 connection.execute("DELETE FROM series_episode_counts")
-                connection.execute("PRAGMA user_version = 15")
+                connection.execute("PRAGMA user_version = 16")
 
     def add_watchlist_item(self, item):
         """Add or refresh a locally managed movie or show watchlist entry.
@@ -979,6 +979,26 @@ class LocalStore:
                   AND lower(trim(show_title))=lower(trim(?))
                 ORDER BY season DESC, episode DESC LIMIT 1
             """, (title,)).fetchone()
+        return (int(row[0]), int(row[1])) if row else None
+
+    def get_series_history_start(self, show_title):
+        """Earliest regular episode Kodi Home has actually observed."""
+        title = " ".join(str(show_title or "").split())
+        if not title:
+            return None
+        with self._connection() as connection:
+            row = connection.execute("""
+                SELECT season, episode FROM (
+                    SELECT season, episode FROM watched_history
+                    WHERE media_type='episode' AND season>0 AND episode>0
+                      AND lower(trim(show_title))=lower(trim(?))
+                    UNION ALL
+                    SELECT season, episode FROM playback_progress
+                    WHERE media_type='episode' AND season>0 AND episode>0
+                      AND lower(trim(show_title))=lower(trim(?))
+                )
+                ORDER BY season ASC, episode ASC LIMIT 1
+            """, (title, title)).fetchone()
         return (int(row[0]), int(row[1])) if row else None
 
     def list_next_episodes(self):

@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.116"
+CUSTOM_ADDON_VERSION = "0.5.117"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -350,20 +350,16 @@ def apply_keep_changes_focus_overlay(skin_root: Path) -> None:
 
 
 def apply_kodi_favourites_refresh_overlay(skin_root: Path) -> None:
-    """Refresh launcher groups only when their contents change."""
+    """Keep widget focus free of Python launcher refresh invocations."""
     lists_file = skin_root / "1080i/Includes_Lists.xml"
     source = lists_file.read_text(encoding="utf-8")
     marker = '''            <control type="$PARAM[control]" id="$PARAM[id]">
                 <nested />'''
-    replacement = marker + '''
-                <!-- Refresh only a dirty launcher group, without moving focus. -->
-                <onfocus condition="!String.IsEmpty(Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup))">RunPlugin(plugin://plugin.video.kodihome/?action=refresh_launcher&amp;group_id=$INFO[Container($PARAM[id]).ListItem.Property(KodiHome.LauncherGroup)]&amp;control=$PARAM[id])</onfocus>
-'''
     list_core = source.find('    <include name="List_Core">')
     marker_at = source.find(marker, list_core)
     if list_core < 0 or marker_at < 0:
         raise RuntimeError("Could not safely locate the Arctic Fuse core widget control")
-    updated = source[:marker_at] + replacement + source[marker_at + len(marker):]
+    updated = source
     ET.fromstring(updated)
     lists_file.write_text(updated, encoding="utf-8")
 
@@ -608,7 +604,15 @@ def apply_native_apps_spotlight(skin_root: Path) -> None:
     pattern = r'(<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">SetProperty\(Bumper.Direction,Up,Home\)</onup>\s*<onup condition="Skin.HasSetting\(HomeSwitcher.Vertical\)">ActivateWindow\(1180\)</onup>\s*<onup condition="!Skin.HasSetting\(HomeSwitcher.Vertical\)">300</onup>)'
     def spotlight_up(match):
         original = match.group(0).replace('condition="', 'condition="!Window.IsActive(home) + ')
-        actions = ['<onup condition="Window.IsActive(home)">RunScript(special://home/addons/plugin.video.kodihome/service.py,spotlight_up)</onup>']
+        actions = []
+        higher = []
+        for control in range(510, 500, -1):
+            condition = "Window.IsActive(home) + " + row_available(control)
+            if higher:
+                condition += " + ![" + " | ".join(higher) + "]"
+            actions.append('<onup condition="%s">SetFocus(%d)</onup>' % (condition, control))
+            higher.append(row_available(control))
+        actions.append('<onup condition="Window.IsActive(home) + ![' + ' | '.join(higher) + ']">SetFocus(602)</onup>')
         return "\n".join(actions) + "\n" + original
     start = source.index('<include name="Hub_Spotlight">')
     end = source.index('<variable name="Hub_Action_Down">', start)
@@ -1007,7 +1011,7 @@ def apply_overlay(skin_root: Path) -> None:
     row_template = skin_root / "shortcuts/generator/data/parts/widgets_row.xmltemplate"
     template = row_template.read_text(encoding="utf-8")
     template = template.replace('{widget_path}</content>',
-        '{widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.{widget_id}),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
+        'plugin://plugin.video.kodihome/?action=progress_widget_raw&amp;path={widget_path}$INFO[Window(Home).Property(KodiHome.WatchlistWidgetRevision.{widget_id}),&amp;revision=,]$INFO[Window(Home).Property(KodiHome.ProgressWidgetRevision.{widget_id}),&amp;khprogress=,]$INFO[Window(Home).Property(KodiHome.ManualWidgetRefresh.{widget_id}),&amp;khrefresh=,]</content>')
     row_template.write_text(template, encoding="utf-8")
     widgets = skin_root / "1080i/Includes_Widgets.xml"
     widget_source = widgets.read_text(encoding="utf-8")

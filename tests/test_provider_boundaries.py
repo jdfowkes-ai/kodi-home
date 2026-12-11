@@ -20,14 +20,77 @@ class ProviderBoundaryTests(unittest.TestCase):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")
         self.assertIn("next_continue_refresh = time.monotonic() + 12", source)
-        self.assertIn("if maintenance_ready and continue_due:", source)
+        self.assertIn("continue_due and xbmc.getGlobalIdleTime() >= 3", source)
 
-    def test_remaining_count_uses_watch_position_not_entire_catalogue(self):
+    def test_remaining_count_uses_current_watch_position_not_old_history_gaps(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")
-        self.assertIn("boundary = watch_position or anchor_position", source)
-        self.assertIn("after_history = coordinate > boundary", source)
+        self.assertIn("boundary = anchor_position", source)
+        self.assertNotIn("boundary = STORE.get_series_history_start(show)", source)
+        self.assertIn("after_history = coordinate >= boundary", source)
         self.assertIn("current_unfinished", source)
+        self.assertIn('int(item.get("season") or 0) >= boundary[0]', source)
+
+    def test_parent_series_id_can_be_recovered_from_saved_route(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _series_tmdb_id(row):", source)
+        self.assertIn('query.get(key)', source)
+        self.assertIn('tmdb_id = _series_tmdb_id(row)', source)
+
+    def test_missing_parent_id_uses_title_validated_series_search(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _search_series_tmdb_id(row):", source)
+        self.assertIn('"info": "search", "type": "tv", "query": show', source)
+        self.assertIn("if len(matches) == 1:", source)
+        self.assertIn("_series_tmdb_id(row) or _search_series_tmdb_id(row)", source)
+
+    def test_legacy_showtitle_is_normalised_before_kodi_setinfo(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        block = source[source.index("def _video_item"):source.index("def _normalise_identity")]
+        self.assertIn('info.pop("showtitle", None)', block)
+        self.assertIn('info["tvshowtitle"] = show_title', block)
+
+    def test_episode_tmdb_id_is_not_mistaken_for_parent_series(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        block = source[source.index("def _series_tmdb_id"):source.index("def _history_remaining_episodes")]
+        self.assertNotIn('metadata.get("uniqueid")', block)
+        self.assertIn('urlparse(str(row.get("file_path")', block)
+
+    def test_external_rows_use_persistent_stale_while_refreshing_cache(self):
+        plugin = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
+            encoding="utf-8")
+        self.assertIn("feed-cache", plugin)
+        self.assertIn('action="refresh_feed_cache"', plugin)
+        self.assertIn('<condition>{item_path}&lt;&lt;plugin://script.skinvariables/</condition>', overlay)
+        self.assertIn('<value>{widget_path}</value>', overlay)
+        self.assertIn('<condition>{item_path}&lt;&lt;plugin://plugin.video.kodihome/</condition>', overlay)
+
+    def test_skin_variables_widgets_bypass_nested_kodi_home_provider(self):
+        overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
+            encoding="utf-8")
+        self.assertIn('{widget_content_path}</content>', overlay)
+        self.assertIn('<condition>{item_path}&lt;&lt;plugin://script.skinvariables/</condition>', overlay)
+        self.assertNotIn('plugin://plugin.video.kodihome/?action=progress_widget_raw&amp;amp;path={widget_path}', overlay)
+
+    def test_widget_proxy_uses_only_valid_files_directory_properties(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        # Kodi rejects `ratings` as Item.Fields.Base in Files.GetDirectory.
+        # A rejected request leaves the persistent cache empty and causes the
+        # entire Home hub to retry all provider feeds on every load.
+        self.assertNotIn('"mpaa", "ratings", "uniqueid"', source)
+
+    def test_navigation_does_not_spawn_python_on_focus_or_spotlight_up(self):
+        overlay = (pathlib.Path(__file__).resolve().parents[1] / "tools/apply_skin_overlay.py").read_text(
+            encoding="utf-8")
+        self.assertNotIn("RunScript(special://home/addons/plugin.video.kodihome/service.py,spotlight_up)", overlay)
+        self.assertNotIn("?action=refresh_launcher&amp;group_id=$INFO", overlay)
 
     def test_player_disappearance_waits_for_completion_callback(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
@@ -45,6 +108,23 @@ class ProviderBoundaryTests(unittest.TestCase):
         queue = block.index('self._queue_next(event["item"])')
         self.assertLess(revision, queue)
         self.assertIn("next episode preparation failed after completion", block)
+
+    def test_queued_episode_preserves_parent_series_identity(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("source_metadata = dict(item.get(\"metadata\") or {})", source)
+        self.assertIn("metadata=source_metadata", source)
+
+    def test_row_reset_is_immediate_when_row_regains_focus(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("now - pending_resets[key] >= 0", source)
+
+    def test_playback_revision_does_not_reload_every_widget_directory(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn('action == "continue_watching"', source)
+        self.assertNotIn('action in ("progress_widget", "watchlist_items"', source)
 
 
 if __name__ == "__main__":

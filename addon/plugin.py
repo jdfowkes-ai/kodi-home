@@ -2120,7 +2120,7 @@ def _progress_widget(params):
     home = xbmcgui.Window(10000)
     rows = None
     manual = str(params.get("khrefresh") or "")
-    if path.startswith("plugin://") and params.get("khprogress"):
+    if path.startswith("plugin://") and not manual:
         try:
             cached = json.loads(home.getProperty(cache_key) or "{}")
             if cached.get("digest") == digest and cached.get("manual") == manual and 0 <= time.time() - cached.get("time", 0) < 120:

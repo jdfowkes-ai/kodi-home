@@ -273,7 +273,14 @@ class _PlaybackEngine:
             return
         if event["completed"] and event["item"].get("media_type") == "episode":
             try:
-                self.store.clear_series_episode_count(event["item"].get("show_title"))
+                show = event["item"].get("show_title")
+                previous_count = self.store.get_series_episode_count(show)
+                if previous_count is None:
+                    self.store.clear_series_episode_count(show)
+                else:
+                    # Keep the card immediately useful after completion. The
+                    # idle refresh later reconciles newly released episodes.
+                    self.store.save_series_episode_count(show, max(0, previous_count - 1))
                 self._queue_next(event["item"])
             except Exception as exc:
                 xbmc.log("%s: next episode preparation failed after completion: %s" %
@@ -306,13 +313,14 @@ class _PlaybackEngine:
                 xbmc.log("%s: library next episode lookup failed: %s" % (LOG_PREFIX, exc), xbmc.LOGDEBUG)
         if candidate is None:
             path = next_episode_path(item.get("file_path"), season, episode)
+            source_metadata = dict(item.get("metadata") or {})
+            source_metadata.update({"series_key": item.get("show_title") or "",
+                                    "tvshowid": tvshow_id})
             candidate = dict(item, title="Next episode", episode=episode + 1,
                              file_path=path, kodi_db_id=None,
                              art={k: v for k, v in (item.get("art") or {}).items()
                                   if k in ("tvshow.poster", "tvshow.fanart", "tvshow.clearlogo")},
-                             metadata={"series_key": item.get("show_title") or "",
-                                       "tvshowid": tvshow_id,
-                                       "uniqueid": (item.get("metadata") or {}).get("uniqueid") or item.get("uniqueid") or {}})
+                             metadata=source_metadata)
         candidate["item_key"] = stable_item_key(candidate)
         if candidate.get("item_key"):
             self.store.save_next_episode(candidate, item["item_key"], unavailable=not bool(candidate.get("file_path")))
@@ -523,7 +531,7 @@ def main():
     # Continue Watching itself renders only cached data, so its missing count
     # cache can be rebuilt shortly after the first rows are visible.
     next_metadata_refresh = time.monotonic() + 240
-    next_continue_refresh = time.monotonic() + 12
+    next_continue_refresh = time.monotonic() + 45
     previous = ""
     away = False
     widget_revisions = {}
@@ -721,7 +729,7 @@ def main():
                 maintenance_controls += (int(focused_control),)
             maintenance_ready = not any(xbmc.getCondVisibility("Container(%d).IsUpdating" % control)
                                         for control in maintenance_controls)
-        if maintenance_ready and continue_due:
+        if maintenance_ready and continue_due and xbmc.getGlobalIdleTime() >= 3:
             next_continue_refresh = time.monotonic() + 300
             xbmc.executebuiltin("RunPlugin(plugin://plugin.video.kodihome/?action=refresh_continue_metadata)")
 
@@ -840,7 +848,7 @@ def main():
                             pending_resets[(window_id, widget)] = now
                 key = (window_id, focused)
                 if key in pending_resets and not modal:
-                    if now - pending_resets[key] >= 0.5 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
+                    if now - pending_resets[key] >= 0.05 and not xbmc.getCondVisibility("Container(%d).IsUpdating" % focused):
                         if xbmcgui.getCurrentWindowId() == window_id and xbmcgui.Window(window_id).getFocusId() == focused:
                             pending_resets.pop(key, None)
                             xbmc.executebuiltin("SetFocus(%d,0,absolute)" % focused)

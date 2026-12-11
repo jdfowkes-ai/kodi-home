@@ -531,7 +531,10 @@ def main():
     # Continue Watching itself renders only cached data, so its missing count
     # cache can be rebuilt shortly after the first rows are visible.
     next_metadata_refresh = time.monotonic() + 240
-    next_continue_refresh = time.monotonic() + 45
+    # Let Home become interactive first, then fill missing episode-count and
+    # metadata caches promptly in the background. Persisted counts make later
+    # starts immediate.
+    next_continue_refresh = time.monotonic() + 12
     previous = ""
     away = False
     widget_revisions = {}
@@ -550,8 +553,21 @@ def main():
     diagnostic_rows = {}
     diagnostic_alternatives = {}
     next_diagnostic = 0
+    next_perf_log = 0
     while not monitor.waitForAbort(0.5):
         playback_engine.tick()
+        perf_now = time.monotonic()
+        if (perf_now >= next_perf_log and
+                xbmc.getCondVisibility("System.GetBool(debug.showloginfo)")):
+            next_perf_log = perf_now + 15
+            controls = (301, *range(501, 511))
+            visible = [control for control in controls
+                       if xbmc.getCondVisibility("Control.IsVisible(%d)" % control)]
+            updating = [control for control in visible
+                        if xbmc.getCondVisibility("Container(%d).IsUpdating" % control)]
+            xbmc.log("Kodi Home PERF event=home_status focus=%s visible=%s updating=%s idle_s=%s playing=%s" % (
+                home.getFocusId(), len(visible), len(updating), xbmc.getGlobalIdleTime(),
+                str(xbmc.Player().isPlaying()).lower()), xbmc.LOGINFO)
         try:
             revision = home.getProperty("KodiHome.PlaybackRevision")
             if revision != progress_slot_revision:

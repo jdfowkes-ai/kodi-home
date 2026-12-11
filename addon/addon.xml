@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Native widget loading and performance telemetry release. -->
+<!-- Validated with the 0.5.174 build audit. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
        version="0.5.174"

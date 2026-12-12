@@ -6,11 +6,19 @@ class ProviderBoundaryTests(unittest.TestCase):
     def test_on_deck_uses_tmdb_helper_discovery_and_local_resume(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")
-        self.assertIn('("In-progress films", {"info": "sync_ondeck", "tmdb_type": "movie"})', source)
+        self.assertIn('("In-progress films", {"info": "sync_inprogress", "tmdb_type": "movie"})', source)
         self.assertIn('("In-progress episodes", {"info": "sync_ondeck", "tmdb_type": "tv"})', source)
         self.assertIn('("Next episodes", {"info": "sync_nextepisodes", "tmdb_type": "tv"})', source)
         self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
         self.assertIn('action == "continue_watching":\n        action = "on_deck"', source)
+
+    def test_on_deck_empty_success_clears_stale_cache_but_total_failure_does_not(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("return merged if successful_sources else None", source)
+        self.assertIn("if rows is None:", source)
+        self.assertIn("fresh_rows = _fetch_on_deck_rows()", source)
+        self.assertIn("if fresh_rows is not None:", source)
 
     def test_on_deck_uses_stale_while_refreshing_cache(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(

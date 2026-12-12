@@ -31,6 +31,13 @@ APP_FEED_PATH_RE = re.compile(r"^plugin://[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./%?=&+%
 HANDLE = int(sys.argv[1])
 PLUGIN_STARTED = time.perf_counter()
 
+TMDB_HELPER_BASE = "plugin://plugin.video.themoviedb.helper/"
+TMDB_ON_DECK_SOURCES = (
+    ("In-progress films", {"info": "sync_ondeck", "tmdb_type": "movie"}),
+    ("In-progress episodes", {"info": "sync_ondeck", "tmdb_type": "tv"}),
+    ("Next episodes", {"info": "sync_nextepisodes", "tmdb_type": "tv"}),
+)
+
 
 def _perf(event, started=None, **fields):
     """Write one compact performance record only while Kodi debug is enabled."""
@@ -805,8 +812,8 @@ def _local_progress_index():
     return index
 
 
-def _matching_local_resume(info):
-    """Apply the local resume point to matching items in every Kodi Home widget."""
+def _matching_local_row(info):
+    """Return Kodi Home's durable playback row for one provider item."""
     index = _local_progress_index()
     media_type = str(info.get("mediatype") or "").lower()
     db_id = int(info.get("dbid") or 0)
@@ -824,11 +831,17 @@ def _matching_local_resume(info):
         title = _normalise_identity(info.get("title"))
         year = int(info.get("year") or 0)
         row = index.get(("movie", title, year)) or index.get(("movie-title", title))
-    if row is not None:
-        return {"position": row.get("position_seconds"),
-                "total": row.get("duration_seconds"),
-                "watched": row.get("state") == "completed"}
-    return None
+    return row
+
+
+def _matching_local_resume(info):
+    """Apply the local resume point to matching items in every Kodi Home widget."""
+    row = _matching_local_row(info)
+    if row is None:
+        return None
+    return {"position": row.get("position_seconds"),
+            "total": row.get("duration_seconds"),
+            "watched": row.get("state") == "completed"}
 
 def _finish(content="videos"):
     xbmcplugin.setContent(HANDLE, content)
@@ -1041,7 +1054,7 @@ APP_CLEARLOGO_FILES = {
 
 
 def _default_app_clearlogo(app):
-    """Return white brand artwork, using the Paramount+ mountain-and-stars mark."""
+    """Return the approved brand-colour mark for a known launcher app."""
     title = str(app.get("title") or "").casefold()
     key = re.sub(r"[^a-z0-9]+", "", title)
     key = APP_BRAND_PACKAGES.get(app.get("package_name"), key)
@@ -1050,6 +1063,11 @@ def _default_app_clearlogo(app):
         return ""
 
     addon_path = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
+    normalized = os.path.join(addon_path, "resources", "app-logos", "normalized-v7", os.path.splitext(filename)[0] + ".png")
+    if xbmcvfs.exists(normalized):
+        return normalized
+
+    # Retain the last approved white artwork as a safe upgrade fallback.
     normalized = os.path.join(addon_path, "resources", "app-logos", "normalized-v6", os.path.splitext(filename)[0] + ".png")
     if xbmcvfs.exists(normalized):
         return normalized
@@ -2353,7 +2371,9 @@ def _diagnostics():
 def _root():
     _folder("Playback Diagnostics", _url(action="playback_diagnostics"))
     _folder("Diagnostics", _url(action="diagnostics"))
-    _folder("Continue Watching", _url(action="continue_watching"))
+    _folder("On Deck", _url(action="on_deck"))
+    _folder("TMDb Helper widget sources", _url(action="tmdb_helper_sources"))
+    _folder("Legacy local Continue Watching", _url(action="local_continue_watching"))
     _folder("Browse Series", _url(action="browse_series"))
     _folder("Widgets with local progress", _url(action="progress_sources"))
     _folder("Apps", _url(action="apps"))
@@ -2659,6 +2679,171 @@ def _playback_diagnostics():
             lines.append("Position %ss / %ss" % (row.get("position_seconds", 0), row.get("duration_seconds", 0)))
     xbmcgui.Dialog().textviewer("Kodi Home - Playback Diagnostics", "\n".join(lines))
     _finish()
+
+
+def _tmdb_helper_path(**params):
+    """Build one documented TMDb Helper directory route."""
+    return TMDB_HELPER_BASE + "?" + urlencode(params)
+
+
+def _tmdb_helper_sources():
+    """Expose stable TMDb Helper sources for the user's clean widget rebuild."""
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        _notify("TMDb Helper is not installed")
+        _finish()
+        return
+    sources = (
+        ("On Deck", _url(action="on_deck")),
+        ("In-progress films", _tmdb_helper_path(info="sync_ondeck", tmdb_type="movie")),
+        ("In-progress episodes", _tmdb_helper_path(info="sync_ondeck", tmdb_type="tv")),
+        ("Next episodes", _tmdb_helper_path(info="sync_nextepisodes", tmdb_type="tv")),
+        ("Watchlist · Films", _tmdb_helper_path(info="sync_watchlist", tmdb_type="movie")),
+        ("Watchlist · Series", _tmdb_helper_path(info="sync_watchlist", tmdb_type="tv")),
+        ("History · Films", _tmdb_helper_path(info="sync_history", tmdb_type="movie")),
+        ("History · Series", _tmdb_helper_path(info="sync_history", tmdb_type="tv")),
+        ("History · Episodes", _tmdb_helper_path(info="sync_history", tmdb_type="episode")),
+        ("Popular films", _tmdb_helper_path(info="popular", tmdb_type="movie")),
+        ("Popular series", _tmdb_helper_path(info="popular", tmdb_type="tv")),
+        ("Trending films", _tmdb_helper_path(info="trending_week", tmdb_type="movie")),
+        ("Trending series", _tmdb_helper_path(info="trending_week", tmdb_type="tv")),
+    )
+    for label, target in sources:
+        _folder(label, target)
+    _finish()
+
+
+def _on_deck_cache_file():
+    profile = xbmcvfs.translatePath("special://profile/addon_data/%s" % ADDON_ID)
+    return os.path.join(profile, "on-deck-cache.json")
+
+
+def _on_deck_identity(row):
+    """Collapse duplicate provider rows without merging different episodes."""
+    media_type = str(row.get("type") or row.get("mediatype") or "").lower()
+    title = _normalise_identity(row.get("title") or row.get("label"))
+    show = _normalise_identity(row.get("showtitle") or row.get("tvshowtitle"))
+    season = int(row.get("season") or 0)
+    episode = int(row.get("episode") or 0)
+    if media_type == "episode" or show or season or episode:
+        return ("episode", show or title, season, episode)
+    ids = row.get("uniqueid") or {}
+    tmdb_id = str(ids.get("tmdb") or "") if isinstance(ids, dict) else ""
+    return ("movie", tmdb_id or title, int(row.get("year") or 0))
+
+
+def _fetch_on_deck_rows():
+    """Merge TMDb Helper's movie, episode and next-episode directories."""
+    properties = [
+        "title", "thumbnail", "art", "plot", "year", "genre", "rating",
+        "runtime", "season", "episode", "showtitle", "playcount", "mpaa",
+        "uniqueid",
+    ]
+    merged, seen = [], set()
+    for source_label, params in TMDB_ON_DECK_SOURCES:
+        path = _tmdb_helper_path(**params)
+        try:
+            rows = _rpc("Files.GetDirectory", {
+                "directory": path, "media": "video", "properties": properties,
+            }).get("files", [])
+        except Exception as exc:
+            xbmc.log("Kodi Home: On Deck source failed %s: %s" %
+                     (source_label, exc), xbmc.LOGWARNING)
+            continue
+        for raw in rows:
+            row = dict(raw)
+            row["KodiHome.OnDeckSource"] = source_label
+            identity = _on_deck_identity(row)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            merged.append(row)
+    return merged
+
+
+def _write_on_deck_cache(rows):
+    if not rows:
+        return
+    cache_file = _on_deck_cache_file()
+    try:
+        os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+        with open(cache_file, "w", encoding="utf-8") as stream:
+            json.dump({"time": time.time(), "rows": rows}, stream,
+                      ensure_ascii=False, separators=(",", ":"))
+    except (OSError, TypeError, ValueError) as exc:
+        xbmc.log("Kodi Home: On Deck cache write failed: %s" % exc, xbmc.LOGDEBUG)
+
+
+def _read_on_deck_cache():
+    try:
+        with open(_on_deck_cache_file(), "r", encoding="utf-8") as stream:
+            payload = json.load(stream)
+        rows = payload.get("rows")
+        if isinstance(rows, list):
+            return rows, max(0, time.time() - float(payload.get("time") or 0))
+    except (OSError, TypeError, ValueError):
+        pass
+    return None, None
+
+
+def _emit_on_deck_row(row):
+    title = str(row.get("title") or row.get("label") or "Untitled").strip()
+    target = str(row.get("file") or "").strip()
+    if not target:
+        return
+    filetype = str(row.get("filetype") or "").lower()
+    folder = filetype in ("directory", "folder") or bool(row.get("isFolder"))
+    info = {key: row[key] for key in (
+        "title", "year", "genre", "rating", "runtime", "season", "episode",
+        "showtitle", "mediatype", "playcount", "plot", "mpaa",
+    ) if row.get(key) not in (None, "", [])}
+    if row.get("type") in ("movie", "tvshow", "episode"):
+        info["mediatype"] = row["type"]
+    if not info.get("mediatype") and (info.get("showtitle") or
+                                      ("season" in info and "episode" in info)):
+        info["mediatype"] = "episode"
+    info.setdefault("title", title)
+    art = dict(row.get("art") or {})
+    if row.get("thumbnail") and not art.get("thumb"):
+        art["thumb"] = row["thumbnail"]
+
+    # The TMDb Helper list owns discovery and metadata. Kodi Home remains the
+    # authority only when it has a durable resume row for this exact item.
+    local = _matching_local_row(info)
+    if local and local.get("state") == "in_progress":
+        target = _url(action="play_local", key=local["item_key"], next="0")
+        folder = False
+    _video_item(title, target, info, art=art, folder=folder,
+                properties={"KodiHome.OnDeck": "true"})
+
+
+def _refresh_on_deck_cache():
+    if xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        _write_on_deck_cache(_fetch_on_deck_rows())
+
+
+def _on_deck(params=None):
+    """Render cached TMDb Helper On Deck immediately, then refresh quietly."""
+    started = time.perf_counter()
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        _notify("TMDb Helper is not installed")
+        _finish()
+        return
+    params = params or {}
+    rows, age = _read_on_deck_cache()
+    source = "disk"
+    forced = bool(params.get("khprogress") or params.get("revision") or
+                  params.get("khrefresh"))
+    if rows is None or forced:
+        source = "provider"
+        rows = _fetch_on_deck_rows()
+        _write_on_deck_cache(rows)
+    elif age is not None and age >= 5 * 60:
+        xbmc.executebuiltin("AlarmClock(KodiHomeOnDeckRefresh,RunPlugin(%s),00:08,silent)" %
+                            _url(action="refresh_on_deck_cache"))
+    for row in rows or []:
+        _emit_on_deck_row(row)
+    _perf("on_deck", started, source=source, rows=len(rows or []))
+    _finish("videos")
 
 
 def _continue_watching():
@@ -3476,8 +3661,9 @@ def main():
     _perf("dispatch", action=action)
 
     # Compatibility for widgets created by the older local-list routes.
-    if action == "list" and params.get("name") in ("continue", "up_next"):
-        action = "continue_watching"
+    if (action == "list" and params.get("name") in ("continue", "up_next")) or \
+            action == "continue_watching":
+        action = "on_deck"
 
     if action == "root":
         _root()
@@ -3491,7 +3677,13 @@ def main():
         _playback_diagnostics()
     elif action == "diagnostics":
         _diagnostics()
-    elif action == "continue_watching":
+    elif action == "on_deck":
+        _on_deck(params)
+    elif action == "refresh_on_deck_cache":
+        _refresh_on_deck_cache()
+    elif action == "tmdb_helper_sources":
+        _tmdb_helper_sources()
+    elif action == "local_continue_watching":
         _continue_watching()
     elif action == "browse_series":
         _browse_series()

@@ -3,6 +3,37 @@ import unittest
 
 
 class ProviderBoundaryTests(unittest.TestCase):
+    def test_on_deck_uses_tmdb_helper_discovery_and_local_resume(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('("In-progress films", {"info": "sync_ondeck", "tmdb_type": "movie"})', source)
+        self.assertIn('("In-progress episodes", {"info": "sync_ondeck", "tmdb_type": "tv"})', source)
+        self.assertIn('("Next episodes", {"info": "sync_nextepisodes", "tmdb_type": "tv"})', source)
+        self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
+        self.assertIn('action == "continue_watching":\n        action = "on_deck"', source)
+
+    def test_on_deck_uses_stale_while_refreshing_cache(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('"on-deck-cache.json"', source)
+        self.assertIn("KodiHomeOnDeckRefresh", source)
+        self.assertIn('action="refresh_on_deck_cache"', source)
+
+    def test_tmdb_helper_widget_source_catalog_is_exposed(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('def _tmdb_helper_sources():', source)
+        self.assertIn('("Watchlist · Films", _tmdb_helper_path(info="sync_watchlist"', source)
+        self.assertIn('("History · Episodes", _tmdb_helper_path(info="sync_history"', source)
+
+    def test_brand_colour_launcher_pack_is_preferred(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        source = (root / "addon/plugin.py").read_text(encoding="utf-8")
+        self.assertIn('"app-logos", "normalized-v7"', source)
+        for filename in ("netflix.png", "prime-video.png", "disney-plus.png",
+                         "geforce-now.png", "youtube.png"):
+            self.assertTrue((root / "addon/resources/app-logos/normalized-v7" / filename).is_file())
+
     def test_episode_metadata_never_opens_umbrella_episode_directory(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")
@@ -123,7 +154,7 @@ class ProviderBoundaryTests(unittest.TestCase):
     def test_playback_revision_does_not_reload_every_widget_directory(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")
-        self.assertIn('action == "continue_watching"', source)
+        self.assertIn('action in ("on_deck", "continue_watching")', source)
         self.assertNotIn('action in ("progress_widget", "watchlist_items"', source)
 
 

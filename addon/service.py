@@ -811,9 +811,10 @@ def main():
                 action = parse_qs(source.query).get("action", [""])[0]
                 # Native progress/count overlays are fed by ProgressSlot
                 # properties and do not need every widget directory rebuilt.
-                # Only Continue Watching changes membership after completion.
+                # On Deck changes membership after completion and must replace
+                # the completed episode with TMDb Helper's new next episode.
                 enriched = (source.scheme == "plugin" and source.netloc == "plugin.video.kodihome" and
-                            action == "continue_watching")
+                            action in ("on_deck", "continue_watching"))
                 if xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     continue
                 if enriched and revision:

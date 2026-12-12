@@ -3,7 +3,7 @@
 <!-- Validated with the 0.5.174 build audit. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
-       version="0.5.174"
+       version="0.5.175"
        provider-name="jdfowkes-ai">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
@@ -25,7 +25,7 @@
         </menu>
     </extension>
     <extension point="xbmc.addon.metadata">
-        <summary lang="en_GB">Local Continue Watching, Watchlist and Shield apps</summary>
+        <summary lang="en_GB">TMDb Helper On Deck, Umbrella playback and Shield apps</summary>
         <description lang="en_GB">Independent local playback progress and resume, next episodes, Browse Series, manually managed Watchlist, NVIDIA Shield app groups, Kodi Favourites, artwork and configurable live feeds. Playback never changes Watchlist entries.</description>
         <platform>all</platform>
     </extension>

@@ -1,8 +1,8 @@
 [
   {
-    "label": "Continue Watching",
+    "label": "On Deck",
     "icon": "",
-    "path": "plugin://plugin.video.kodihome/?action=continue_watching",
+    "path": "plugin://plugin.video.kodihome/?action=on_deck",
     "target": "videos"
   },
   {

@@ -2739,6 +2739,7 @@ def _fetch_on_deck_rows():
         "uniqueid",
     ]
     merged, seen = [], set()
+    successful_sources = 0
     for source_label, params in TMDB_ON_DECK_SOURCES:
         path = _tmdb_helper_path(**params)
         try:
@@ -2749,6 +2750,7 @@ def _fetch_on_deck_rows():
             xbmc.log("Kodi Home: On Deck source failed %s: %s" %
                      (source_label, exc), xbmc.LOGWARNING)
             continue
+        successful_sources += 1
         for raw in rows:
             row = dict(raw)
             row["KodiHome.OnDeckSource"] = source_label
@@ -2757,11 +2759,13 @@ def _fetch_on_deck_rows():
                 continue
             seen.add(identity)
             merged.append(row)
-    return merged
+    return merged if successful_sources else None
 
 
 def _write_on_deck_cache(rows):
-    if not rows:
+    # An empty successful response is authoritative and must clear stale items.
+    # None means every provider request failed, so preserve the last good cache.
+    if rows is None:
         return
     cache_file = _on_deck_cache_file()
     try:
@@ -2835,8 +2839,12 @@ def _on_deck(params=None):
                   params.get("khrefresh"))
     if rows is None or forced:
         source = "provider"
-        rows = _fetch_on_deck_rows()
-        _write_on_deck_cache(rows)
+        fresh_rows = _fetch_on_deck_rows()
+        if fresh_rows is not None:
+            rows = fresh_rows
+            _write_on_deck_cache(rows)
+        elif rows is None:
+            rows = []
     elif age is not None and age >= 5 * 60:
         xbmc.executebuiltin("AlarmClock(KodiHomeOnDeckRefresh,RunPlugin(%s),00:08,silent)" %
                             _url(action="refresh_on_deck_cache"))

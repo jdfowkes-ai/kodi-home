@@ -33,7 +33,7 @@ PLUGIN_STARTED = time.perf_counter()
 
 TMDB_HELPER_BASE = "plugin://plugin.video.themoviedb.helper/"
 TMDB_ON_DECK_SOURCES = (
-    ("In-progress films", {"info": "sync_ondeck", "tmdb_type": "movie"}),
+    ("In-progress films", {"info": "sync_inprogress", "tmdb_type": "movie"}),
     ("In-progress episodes", {"info": "sync_ondeck", "tmdb_type": "tv"}),
     ("Next episodes", {"info": "sync_nextepisodes", "tmdb_type": "tv"}),
 )
@@ -2694,7 +2694,7 @@ def _tmdb_helper_sources():
         return
     sources = (
         ("On Deck", _url(action="on_deck")),
-        ("In-progress films", _tmdb_helper_path(info="sync_ondeck", tmdb_type="movie")),
+        ("In-progress films", _tmdb_helper_path(info="sync_inprogress", tmdb_type="movie")),
         ("In-progress episodes", _tmdb_helper_path(info="sync_ondeck", tmdb_type="tv")),
         ("Next episodes", _tmdb_helper_path(info="sync_nextepisodes", tmdb_type="tv")),
         ("Watchlist · Films", _tmdb_helper_path(info="sync_watchlist", tmdb_type="movie")),

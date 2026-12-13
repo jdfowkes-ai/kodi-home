@@ -18,7 +18,7 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('if folder and target.startswith(TMDB_HELPER_BASE):', source)
         self.assertIn('target = _url(action="tmdb_widget", target=target)', source)
         self.assertIn('if not folder and local and local.get("state") == "in_progress":', source)
-        self.assertNotIn('local and local.get("state") == "in_progress":\n        target = _url(action="play_local"', source)
+        self.assertNotIn('    if local and local.get("state") == "in_progress":', source)
 
     def test_all_tmdb_widget_sources_use_shared_resume_and_umbrella_bridge(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(

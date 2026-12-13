@@ -1,8 +1,114 @@
+import json
 import pathlib
 import unittest
 
 
 class ProviderBoundaryTests(unittest.TestCase):
+    def test_tmdb_umbrella_setup_is_visible_and_trakt_can_be_authorised(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _integration_diagnostics():", source)
+        self.assertIn("TMDb / Umbrella Diagnostics", source)
+        self.assertIn("def _authorize_trakt():", source)
+        self.assertIn("RunScript(%s,action=authenticate)", source)
+        self.assertIn("Authorise Trakt for TMDb Helper", source)
+        self.assertIn("Kodi Home will update automatically", source)
+        service = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _update_trakt_status(home=None):", service)
+        self.assertIn("next_trakt_status_check = time.monotonic() + 5", service)
+        self.assertIn('current_trakt == "tmdbhelper"', service)
+        self.assertIn("action=refresh_on_deck_cache", service)
+        self.assertIn('elif action == "integration_diagnostics":', source)
+        self.assertIn('elif action == "authorize_trakt":', source)
+
+    def test_direct_tmdb_widgets_default_to_bundled_umbrella_player(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        service = (root / "addon/service.py").read_text(encoding="utf-8")
+        player_path = root / "addon/resources/tmdb-players/umbrella.kodihome.json"
+        player = json.loads(player_path.read_text(encoding="utf-8"))
+        self.assertEqual(player["plugin"], "plugin.video.umbrella")
+        self.assertIn("plugin://plugin.video.umbrella/", player["play_movie"])
+        self.assertIn("plugin://plugin.video.umbrella/", player["play_episode"])
+        self.assertIn('"default_player_movies",\n                      "umbrella.kodihome.json play_movie"', service)
+        self.assertIn('"default_player_episodes",\n                      "umbrella.kodihome.json play_episode"', service)
+        self.assertIn("KodiHome.TMDbUmbrellaPlayer", service)
+        self.assertIn('"sync_provider_watched", "trakt"', service)
+        self.assertIn('"sync_provider_watchlist", "trakt"', service)
+        self.assertIn('"sync_provider_scrobbling", \'["trakt"]\'', service)
+        self.assertIn('"scrobble.source", "0"', service)
+        self.assertIn('"trakt.markwatched", "false"', service)
+        addon_xml = (root / "addon/addon.xml").read_text(encoding="utf-8")
+        self.assertIn('addon="script.module.tmdbhelper.sync.trakt" version="1.3.7"', addon_xml)
+        self.assertIn('"authorization_required"', service)
+        self.assertIn('"provider_missing"', service)
+        self.assertIn('provider.getSetting("token")', service)
+
+    def test_on_deck_uses_tmdb_helper_discovery_and_local_resume(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('("In-progress films", {"info": "sync_inprogress", "tmdb_type": "movie"})', source)
+        self.assertIn('("In-progress episodes", {"info": "sync_ondeck", "tmdb_type": "tv"})', source)
+        self.assertIn('("Next episodes", {"info": "sync_nextepisodes", "tmdb_type": "tv"})', source)
+        self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
+        self.assertIn('action == "continue_watching":\n        action = "on_deck"', source)
+
+    def test_tmdb_widget_bridge_preserves_and_recursively_wraps_folders(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('if folder and target.startswith(TMDB_HELPER_BASE):', source)
+        self.assertIn('target = _url(action="tmdb_widget", target=target)', source)
+        self.assertIn('if not folder and local and local.get("state") == "in_progress":', source)
+        self.assertNotIn('    if local and local.get("state") == "in_progress":', source)
+
+    def test_all_tmdb_widget_sources_use_shared_resume_and_umbrella_bridge(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('bridged_target = _url(action="tmdb_widget", target=target)', source)
+        self.assertIn("def _tmdb_widget(params):", source)
+        self.assertIn("def _emit_tmdb_row(row, marker=", source)
+        self.assertIn('elif action == "tmdb_widget":', source)
+        self.assertIn('target.startswith(TMDB_HELPER_BASE)', source)
+        self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
+
+    def test_on_deck_prefers_exact_provider_identity_for_local_resume(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("from resources.lib.kodihome import LocalStore, stable_item_key", source)
+        self.assertIn('index.setdefault(("item-key", item_key), row)', source)
+        self.assertIn("exact_key = stable_item_key(identity)", source)
+        self.assertIn('match_info["uniqueid"] = row.get("uniqueid") or {}', source)
+
+    def test_on_deck_empty_success_clears_stale_cache_but_total_failure_does_not(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("return merged if successful_sources else None", source)
+        self.assertIn("if rows is None:", source)
+        self.assertIn("fresh_rows = _fetch_on_deck_rows()", source)
+        self.assertIn("if fresh_rows is not None:", source)
+
+    def test_on_deck_uses_stale_while_refreshing_cache(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('"on-deck-cache.json"', source)
+        self.assertIn("KodiHomeOnDeckRefresh", source)
+        self.assertIn('action="refresh_on_deck_cache"', source)
+
+    def test_tmdb_helper_widget_source_catalog_is_exposed(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('def _tmdb_helper_sources():', source)
+        self.assertIn('("Watchlist · Films", _tmdb_helper_path(info="sync_watchlist"', source)
+        self.assertIn('("History · Episodes", _tmdb_helper_path(info="sync_history"', source)
+
+    def test_brand_colour_launcher_pack_is_preferred(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        source = (root / "addon/plugin.py").read_text(encoding="utf-8")
+        self.assertIn('"app-logos", "normalized-v7"', source)
+        for filename in ("netflix.png", "prime-video.png", "disney-plus.png",
+                         "geforce-now.png", "youtube.png"):
+            self.assertTrue((root / "addon/resources/app-logos/normalized-v7" / filename).is_file())
+
     def test_episode_metadata_never_opens_umbrella_episode_directory(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")
@@ -123,7 +229,7 @@ class ProviderBoundaryTests(unittest.TestCase):
     def test_playback_revision_does_not_reload_every_widget_directory(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
             encoding="utf-8")
-        self.assertIn('action == "continue_watching"', source)
+        self.assertIn('action in ("on_deck", "continue_watching")', source)
         self.assertNotIn('action in ("progress_widget", "watchlist_items"', source)
 
 

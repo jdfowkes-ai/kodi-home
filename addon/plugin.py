@@ -17,7 +17,7 @@ import xbmcgui
 import xbmcplugin
 import xbmcvfs
 
-from resources.lib.kodihome import LocalStore
+from resources.lib.kodihome import LocalStore, stable_item_key
 
 
 PARAMOUNT_PLUS_MARK_B64 = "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"
@@ -30,6 +30,13 @@ BBC_IPLAYER_POPULAR_FEED_PATH = "plugin://plugin.video.iplayerwww/?mode=105"
 APP_FEED_PATH_RE = re.compile(r"^plugin://[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./%?=&+%-]*)?$")
 HANDLE = int(sys.argv[1])
 PLUGIN_STARTED = time.perf_counter()
+
+TMDB_HELPER_BASE = "plugin://plugin.video.themoviedb.helper/"
+TMDB_ON_DECK_SOURCES = (
+    ("In-progress films", {"info": "sync_inprogress", "tmdb_type": "movie"}),
+    ("In-progress episodes", {"info": "sync_ondeck", "tmdb_type": "tv"}),
+    ("Next episodes", {"info": "sync_nextepisodes", "tmdb_type": "tv"}),
+)
 
 
 def _perf(event, started=None, **fields):
@@ -785,6 +792,9 @@ def _local_progress_index():
         _LOCAL_PROGRESS_CACHE = STORE.list_widget_playback()
     index = {}
     for row in _LOCAL_PROGRESS_CACHE:
+        item_key = str(row.get("item_key") or "")
+        if item_key:
+            index.setdefault(("item-key", item_key), row)
         kind = str(row.get("media_type") or "").lower()
         db_id = int(row.get("kodi_db_id") or 0)
         if db_id:
@@ -805,12 +815,25 @@ def _local_progress_index():
     return index
 
 
-def _matching_local_resume(info):
-    """Apply the local resume point to matching items in every Kodi Home widget."""
+def _matching_local_row(info):
+    """Return Kodi Home's durable playback row for one provider item."""
     index = _local_progress_index()
     media_type = str(info.get("mediatype") or "").lower()
     db_id = int(info.get("dbid") or 0)
-    row = index.get(("dbid", media_type, db_id)) if db_id else None
+    identity = {
+        "media_type": media_type,
+        "kodi_db_id": db_id,
+        "title": info.get("title"),
+        "show_title": info.get("tvshowtitle") or info.get("showtitle"),
+        "year": info.get("year"),
+        "season": info.get("season"),
+        "episode": info.get("episode"),
+        "uniqueid": info.get("uniqueid") or {},
+    }
+    exact_key = stable_item_key(identity)
+    row = index.get(("item-key", exact_key)) if exact_key else None
+    if row is None and db_id:
+        row = index.get(("dbid", media_type, db_id))
     if row is None and media_type == "tvshow":
         row = index.get(("tvshow", _normalise_identity(info.get("title"))))
     elif row is None and media_type == "episode":
@@ -824,11 +847,17 @@ def _matching_local_resume(info):
         title = _normalise_identity(info.get("title"))
         year = int(info.get("year") or 0)
         row = index.get(("movie", title, year)) or index.get(("movie-title", title))
-    if row is not None:
-        return {"position": row.get("position_seconds"),
-                "total": row.get("duration_seconds"),
-                "watched": row.get("state") == "completed"}
-    return None
+    return row
+
+
+def _matching_local_resume(info):
+    """Apply the local resume point to matching items in every Kodi Home widget."""
+    row = _matching_local_row(info)
+    if row is None:
+        return None
+    return {"position": row.get("position_seconds"),
+            "total": row.get("duration_seconds"),
+            "watched": row.get("state") == "completed"}
 
 def _finish(content="videos"):
     xbmcplugin.setContent(HANDLE, content)
@@ -1041,7 +1070,7 @@ APP_CLEARLOGO_FILES = {
 
 
 def _default_app_clearlogo(app):
-    """Return white brand artwork, using the Paramount+ mountain-and-stars mark."""
+    """Return the approved brand-colour mark for a known launcher app."""
     title = str(app.get("title") or "").casefold()
     key = re.sub(r"[^a-z0-9]+", "", title)
     key = APP_BRAND_PACKAGES.get(app.get("package_name"), key)
@@ -1050,6 +1079,11 @@ def _default_app_clearlogo(app):
         return ""
 
     addon_path = xbmcvfs.translatePath(ADDON.getAddonInfo("path"))
+    normalized = os.path.join(addon_path, "resources", "app-logos", "normalized-v7", os.path.splitext(filename)[0] + ".png")
+    if xbmcvfs.exists(normalized):
+        return normalized
+
+    # Retain the last approved white artwork as a safe upgrade fallback.
     normalized = os.path.join(addon_path, "resources", "app-logos", "normalized-v6", os.path.splitext(filename)[0] + ".png")
     if xbmcvfs.exists(normalized):
         return normalized
@@ -2352,8 +2386,14 @@ def _diagnostics():
 
 def _root():
     _folder("Playback Diagnostics", _url(action="playback_diagnostics"))
+    _folder("TMDb / Umbrella Diagnostics", _url(action="integration_diagnostics"))
+    if xbmcgui.Window(10000).getProperty("KodiHome.TraktScrobbler") in (
+            "authorization_required", "provider_missing"):
+        _folder("Authorise Trakt for TMDb Helper", _url(action="authorize_trakt"))
     _folder("Diagnostics", _url(action="diagnostics"))
-    _folder("Continue Watching", _url(action="continue_watching"))
+    _folder("On Deck", _url(action="on_deck"))
+    _folder("TMDb Helper widget sources", _url(action="tmdb_helper_sources"))
+    _folder("Legacy local Continue Watching", _url(action="local_continue_watching"))
     _folder("Browse Series", _url(action="browse_series"))
     _folder("Widgets with local progress", _url(action="progress_sources"))
     _folder("Apps", _url(action="apps"))
@@ -2659,6 +2699,258 @@ def _playback_diagnostics():
             lines.append("Position %ss / %ss" % (row.get("position_seconds", 0), row.get("duration_seconds", 0)))
     xbmcgui.Dialog().textviewer("Kodi Home - Playback Diagnostics", "\n".join(lines))
     _finish()
+
+
+def _integration_diagnostics():
+    """Show the complete TMDb Helper, Umbrella and Trakt handoff on screen."""
+    home = xbmcgui.Window(10000)
+    lines = [
+        "TMDb / Umbrella integration",
+        "",
+        "Player installer: " + (home.getProperty("KodiHome.TMDbUmbrellaPlayer") or "not ready"),
+        "Trakt scrobbler: " + (home.getProperty("KodiHome.TraktScrobbler") or "not checked"),
+    ]
+    if xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        helper = xbmcaddon.Addon("plugin.video.themoviedb.helper")
+        lines.extend([
+            "Movie player: " + (helper.getSetting("default_player_movies") or "not set"),
+            "Episode player: " + (helper.getSetting("default_player_episodes") or "not set"),
+            "Watched provider: " + (helper.getSetting("sync_provider_watched") or "not set"),
+            "Watchlist provider: " + (helper.getSetting("sync_provider_watchlist") or "not set"),
+            "Scrobble provider: " + (helper.getSetting("sync_provider_scrobbling") or "not set"),
+        ])
+    else:
+        lines.append("TMDb Helper: not installed")
+    if xbmc.getCondVisibility("System.HasAddon(plugin.video.umbrella)"):
+        umbrella = xbmcaddon.Addon("plugin.video.umbrella")
+        lines.extend([
+            "Umbrella progress source: " + (umbrella.getSetting("scrobble.source") or "0 (local)"),
+            "Umbrella Trakt watched writes: " + (umbrella.getSetting("trakt.markwatched") or "false"),
+        ])
+    else:
+        lines.append("Umbrella: not installed")
+    xbmcgui.Dialog().textviewer("Kodi Home - TMDb / Umbrella", "\n".join(lines))
+    _finish()
+
+
+def _authorize_trakt():
+    provider_id = "script.module.tmdbhelper.sync.trakt"
+    if not xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
+        _notify("TMDbHelper Trakt provider is not installed")
+        _finish()
+        return
+    xbmc.executebuiltin("RunScript(%s,action=authenticate)" % provider_id)
+    xbmcgui.Window(10000).setProperty("KodiHome.TraktScrobbler", "authorizing")
+    _notify("Complete Trakt authorisation; Kodi Home will update automatically")
+    _finish()
+
+
+def _tmdb_helper_path(**params):
+    """Build one documented TMDb Helper directory route."""
+    return TMDB_HELPER_BASE + "?" + urlencode(params)
+
+
+def _tmdb_helper_sources():
+    """Expose stable TMDb Helper sources for the user's clean widget rebuild."""
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        _notify("TMDb Helper is not installed")
+        _finish()
+        return
+    sources = (
+        ("On Deck", _url(action="on_deck")),
+        ("In-progress films", _tmdb_helper_path(info="sync_inprogress", tmdb_type="movie")),
+        ("In-progress episodes", _tmdb_helper_path(info="sync_ondeck", tmdb_type="tv")),
+        ("Next episodes", _tmdb_helper_path(info="sync_nextepisodes", tmdb_type="tv")),
+        ("Watchlist · Films", _tmdb_helper_path(info="sync_watchlist", tmdb_type="movie")),
+        ("Watchlist · Series", _tmdb_helper_path(info="sync_watchlist", tmdb_type="tv")),
+        ("History · Films", _tmdb_helper_path(info="sync_history", tmdb_type="movie")),
+        ("History · Series", _tmdb_helper_path(info="sync_history", tmdb_type="tv")),
+        ("History · Episodes", _tmdb_helper_path(info="sync_history", tmdb_type="episode")),
+        ("Popular films", _tmdb_helper_path(info="popular", tmdb_type="movie")),
+        ("Popular series", _tmdb_helper_path(info="popular", tmdb_type="tv")),
+        ("Trending films", _tmdb_helper_path(info="trending_week", tmdb_type="movie")),
+        ("Trending series", _tmdb_helper_path(info="trending_week", tmdb_type="tv")),
+    )
+    for label, target in sources:
+        if label == "On Deck":
+            bridged_target = target
+        else:
+            bridged_target = _url(action="tmdb_widget", target=target)
+        _folder(label, bridged_target)
+    _finish()
+
+
+def _tmdb_widget(params):
+    """Bridge any TMDb Helper widget through exact local resume and Umbrella playback."""
+    target = str((params or {}).get("target") or "").strip()
+    if not target.startswith(TMDB_HELPER_BASE):
+        _notify("Invalid TMDb Helper widget source")
+        _finish()
+        return
+    properties = [
+        "title", "thumbnail", "art", "plot", "year", "genre", "rating",
+        "runtime", "season", "episode", "showtitle", "playcount", "mpaa",
+        "uniqueid",
+    ]
+    try:
+        rows = _rpc("Files.GetDirectory", {
+            "directory": target, "media": "video", "properties": properties,
+        }).get("files", [])
+    except Exception as exc:
+        xbmc.log("Kodi Home: TMDb widget bridge failed: %s" % exc, xbmc.LOGWARNING)
+        rows = []
+    for row in rows:
+        _emit_tmdb_row(dict(row))
+    _finish("videos")
+
+
+def _on_deck_cache_file():
+    profile = xbmcvfs.translatePath("special://profile/addon_data/%s" % ADDON_ID)
+    return os.path.join(profile, "on-deck-cache.json")
+
+
+def _on_deck_identity(row):
+    """Collapse duplicate provider rows without merging different episodes."""
+    media_type = str(row.get("type") or row.get("mediatype") or "").lower()
+    title = _normalise_identity(row.get("title") or row.get("label"))
+    show = _normalise_identity(row.get("showtitle") or row.get("tvshowtitle"))
+    season = int(row.get("season") or 0)
+    episode = int(row.get("episode") or 0)
+    if media_type == "episode" or show or season or episode:
+        return ("episode", show or title, season, episode)
+    ids = row.get("uniqueid") or {}
+    tmdb_id = str(ids.get("tmdb") or "") if isinstance(ids, dict) else ""
+    return ("movie", tmdb_id or title, int(row.get("year") or 0))
+
+
+def _fetch_on_deck_rows():
+    """Merge TMDb Helper's movie, episode and next-episode directories."""
+    properties = [
+        "title", "thumbnail", "art", "plot", "year", "genre", "rating",
+        "runtime", "season", "episode", "showtitle", "playcount", "mpaa",
+        "uniqueid",
+    ]
+    merged, seen = [], set()
+    successful_sources = 0
+    for source_label, params in TMDB_ON_DECK_SOURCES:
+        path = _tmdb_helper_path(**params)
+        try:
+            rows = _rpc("Files.GetDirectory", {
+                "directory": path, "media": "video", "properties": properties,
+            }).get("files", [])
+        except Exception as exc:
+            xbmc.log("Kodi Home: On Deck source failed %s: %s" %
+                     (source_label, exc), xbmc.LOGWARNING)
+            continue
+        successful_sources += 1
+        for raw in rows:
+            row = dict(raw)
+            row["KodiHome.OnDeckSource"] = source_label
+            identity = _on_deck_identity(row)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            merged.append(row)
+    return merged if successful_sources else None
+
+
+def _write_on_deck_cache(rows):
+    # An empty successful response is authoritative and must clear stale items.
+    # None means every provider request failed, so preserve the last good cache.
+    if rows is None:
+        return
+    cache_file = _on_deck_cache_file()
+    try:
+        os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+        with open(cache_file, "w", encoding="utf-8") as stream:
+            json.dump({"time": time.time(), "rows": rows}, stream,
+                      ensure_ascii=False, separators=(",", ":"))
+    except (OSError, TypeError, ValueError) as exc:
+        xbmc.log("Kodi Home: On Deck cache write failed: %s" % exc, xbmc.LOGDEBUG)
+
+
+def _read_on_deck_cache():
+    try:
+        with open(_on_deck_cache_file(), "r", encoding="utf-8") as stream:
+            payload = json.load(stream)
+        rows = payload.get("rows")
+        if isinstance(rows, list):
+            return rows, max(0, time.time() - float(payload.get("time") or 0))
+    except (OSError, TypeError, ValueError):
+        pass
+    return None, None
+
+
+def _emit_tmdb_row(row, marker="KodiHome.TMDbWidget"):
+    """Emit a TMDb Helper row with shared exact-resume and playback routing."""
+    title = str(row.get("title") or row.get("label") or "Untitled").strip()
+    target = str(row.get("file") or "").strip()
+    if not target:
+        return
+    filetype = str(row.get("filetype") or "").lower()
+    folder = filetype in ("directory", "folder") or bool(row.get("isFolder"))
+    info = {key: row[key] for key in (
+        "title", "year", "genre", "rating", "runtime", "season", "episode",
+        "showtitle", "mediatype", "playcount", "plot", "mpaa",
+    ) if row.get(key) not in (None, "", [])}
+    if row.get("type") in ("movie", "tvshow", "episode"):
+        info["mediatype"] = row["type"]
+    if not info.get("mediatype") and (info.get("showtitle") or
+                                      ("season" in info and "episode" in info)):
+        info["mediatype"] = "episode"
+    info.setdefault("title", title)
+    art = dict(row.get("art") or {})
+    if row.get("thumbnail") and not art.get("thumb"):
+        art["thumb"] = row["thumbnail"]
+
+    # The TMDb Helper list owns discovery and metadata. Kodi Home remains the
+    # authority only when it has a durable resume row for this exact item.
+    # Keep series and catalogue folders browsable. Recursively bridge their
+    # TMDb Helper targets so every nested playable row inherits this handoff.
+    if folder and target.startswith(TMDB_HELPER_BASE):
+        target = _url(action="tmdb_widget", target=target)
+
+    match_info = dict(info)
+    match_info["uniqueid"] = row.get("uniqueid") or {}
+    local = _matching_local_row(match_info)
+    if not folder and local and local.get("state") == "in_progress":
+        target = _url(action="play_local", key=local["item_key"], next="0")
+    _video_item(title, target, info, art=art, folder=folder,
+                properties={marker: "true"})
+
+
+def _refresh_on_deck_cache():
+    if xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        _write_on_deck_cache(_fetch_on_deck_rows())
+
+
+def _on_deck(params=None):
+    """Render cached TMDb Helper On Deck immediately, then refresh quietly."""
+    started = time.perf_counter()
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        _notify("TMDb Helper is not installed")
+        _finish()
+        return
+    params = params or {}
+    rows, age = _read_on_deck_cache()
+    source = "disk"
+    forced = bool(params.get("khprogress") or params.get("revision") or
+                  params.get("khrefresh"))
+    if rows is None or forced:
+        source = "provider"
+        fresh_rows = _fetch_on_deck_rows()
+        if fresh_rows is not None:
+            rows = fresh_rows
+            _write_on_deck_cache(rows)
+        elif rows is None:
+            rows = []
+    elif age is not None and age >= 5 * 60:
+        xbmc.executebuiltin("AlarmClock(KodiHomeOnDeckRefresh,RunPlugin(%s),00:08,silent)" %
+                            _url(action="refresh_on_deck_cache"))
+    for row in rows or []:
+        _emit_tmdb_row(row, "KodiHome.OnDeck")
+    _perf("on_deck", started, source=source, rows=len(rows or []))
+    _finish("videos")
 
 
 def _continue_watching():
@@ -3476,8 +3768,9 @@ def main():
     _perf("dispatch", action=action)
 
     # Compatibility for widgets created by the older local-list routes.
-    if action == "list" and params.get("name") in ("continue", "up_next"):
-        action = "continue_watching"
+    if (action == "list" and params.get("name") in ("continue", "up_next")) or \
+            action == "continue_watching":
+        action = "on_deck"
 
     if action == "root":
         _root()
@@ -3489,9 +3782,21 @@ def main():
         _refresh_feed_cache(params)
     elif action == "playback_diagnostics":
         _playback_diagnostics()
+    elif action == "integration_diagnostics":
+        _integration_diagnostics()
+    elif action == "authorize_trakt":
+        _authorize_trakt()
     elif action == "diagnostics":
         _diagnostics()
-    elif action == "continue_watching":
+    elif action == "on_deck":
+        _on_deck(params)
+    elif action == "refresh_on_deck_cache":
+        _refresh_on_deck_cache()
+    elif action == "tmdb_helper_sources":
+        _tmdb_helper_sources()
+    elif action == "tmdb_widget":
+        _tmdb_widget(params)
+    elif action == "local_continue_watching":
         _continue_watching()
     elif action == "browse_series":
         _browse_series()

@@ -505,11 +505,85 @@ def _install_favourites_node():
             handle.write(payload)
 
 
+def _update_trakt_status(home=None):
+    """Refresh the non-sensitive Trakt readiness property after authorisation."""
+    home = home or xbmcgui.Window(10000)
+    provider_id = "script.module.tmdbhelper.sync.trakt"
+    if not xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
+        status = "provider_missing"
+    else:
+        provider = xbmcaddon.Addon(provider_id)
+        status = "tmdbhelper" if str(provider.getSetting("token") or "").strip() \
+            else "authorization_required"
+    previous = home.getProperty("KodiHome.TraktScrobbler")
+    home.setProperty("KodiHome.TraktScrobbler", status)
+    return previous, status
+
+
+def _install_tmdb_umbrella_player():
+    """Make Umbrella the default player for every direct TMDb Helper widget."""
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        return False
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.umbrella)"):
+        return False
+
+    source = xbmcvfs.translatePath(os.path.join(
+        ADDON.getAddonInfo("path"), "resources", "tmdb-players",
+        "umbrella.kodihome.json"))
+    player_dir = xbmcvfs.translatePath(
+        "special://profile/addon_data/plugin.video.themoviedb.helper/players")
+    target = os.path.join(player_dir, "umbrella.kodihome.json")
+    os.makedirs(player_dir, exist_ok=True)
+
+    with open(source, "rb") as handle:
+        expected = handle.read()
+    current = b""
+    try:
+        with open(target, "rb") as handle:
+            current = handle.read()
+    except OSError:
+        pass
+    if current != expected:
+        with open(target, "wb") as handle:
+            handle.write(expected)
+
+    helper = xbmcaddon.Addon("plugin.video.themoviedb.helper")
+    helper.setSetting("default_player_movies",
+                      "umbrella.kodihome.json play_movie")
+    helper.setSetting("default_player_episodes",
+                      "umbrella.kodihome.json play_episode")
+    home = xbmcgui.Window(10000)
+    home.setProperty("KodiHome.TMDbUmbrellaPlayer", "ready")
+
+    # TMDb Helper owns Trakt-derived lists and is the sole remote scrobbler.
+    provider_id = "script.module.tmdbhelper.sync.trakt"
+    if xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
+        helper.setSetting("sync_provider_watched", "trakt")
+        helper.setSetting("sync_provider_watchlist", "trakt")
+        helper.setSetting("sync_provider_scrobbling", '["trakt"]')
+        _update_trakt_status(home)
+    else:
+        _update_trakt_status(home)
+
+    # Umbrella remains the resolver/player but does not send a second copy of
+    # progress or watched status to Trakt.
+    umbrella = xbmcaddon.Addon("plugin.video.umbrella")
+    umbrella.setSetting("scrobble.source", "0")
+    umbrella.setSetting("scrobble", "Local")
+    umbrella.setSetting("trakt.markwatched", "false")
+    return True
+
+
 def main():
     home = xbmcgui.Window(10000)
     home.setProperty("KodiHome.ServiceLaunch", str(time.time()))
     home.setProperty("KodiHome.DiagnosticHeartbeat", str(int(time.time())))
     xbmc.log("Kodi Home: background service started", xbmc.LOGINFO)
+    try:
+        _install_tmdb_umbrella_player()
+    except Exception as exc:
+        xbmc.log("%s: TMDb Helper Umbrella player installation failed: %s" %
+                 (LOG_PREFIX, exc), xbmc.LOGWARNING)
     try:
         _install_favourites_node()
     except Exception as exc:
@@ -549,6 +623,7 @@ def main():
     pending_resets = {}
     previous_widget = None
     next_version_check = time.monotonic() + 10
+    next_trakt_status_check = time.monotonic() + 5
     diagnostic_focus = []
     diagnostic_rows = {}
     diagnostic_alternatives = {}
@@ -557,6 +632,13 @@ def main():
     while not monitor.waitForAbort(0.5):
         playback_engine.tick()
         perf_now = time.monotonic()
+        if perf_now >= next_trakt_status_check:
+            next_trakt_status_check = perf_now + 30
+            previous_trakt, current_trakt = _update_trakt_status(home)
+            if current_trakt == "tmdbhelper" and previous_trakt != current_trakt:
+                xbmc.executebuiltin(
+                    "RunPlugin(plugin://plugin.video.kodihome/?action=refresh_on_deck_cache)")
+                xbmc.executebuiltin("Container.Refresh")
         if (perf_now >= next_perf_log and
                 xbmc.getCondVisibility("System.GetBool(debug.showloginfo)")):
             next_perf_log = perf_now + 15
@@ -811,9 +893,10 @@ def main():
                 action = parse_qs(source.query).get("action", [""])[0]
                 # Native progress/count overlays are fed by ProgressSlot
                 # properties and do not need every widget directory rebuilt.
-                # Only Continue Watching changes membership after completion.
+                # On Deck changes membership after completion and must replace
+                # the completed episode with TMDb Helper's new next episode.
                 enriched = (source.scheme == "plugin" and source.netloc == "plugin.video.kodihome" and
-                            action == "continue_watching")
+                            action in ("on_deck", "continue_watching"))
                 if xbmc.getCondVisibility("Container(%d).IsUpdating" % widget):
                     continue
                 if enriched and revision:

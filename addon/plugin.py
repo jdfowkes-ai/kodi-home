@@ -2386,6 +2386,10 @@ def _diagnostics():
 
 def _root():
     _folder("Playback Diagnostics", _url(action="playback_diagnostics"))
+    _folder("TMDb / Umbrella Diagnostics", _url(action="integration_diagnostics"))
+    if xbmcgui.Window(10000).getProperty("KodiHome.TraktScrobbler") in (
+            "authorization_required", "provider_missing"):
+        _folder("Authorise Trakt for TMDb Helper", _url(action="authorize_trakt"))
     _folder("Diagnostics", _url(action="diagnostics"))
     _folder("On Deck", _url(action="on_deck"))
     _folder("TMDb Helper widget sources", _url(action="tmdb_helper_sources"))
@@ -2694,6 +2698,50 @@ def _playback_diagnostics():
             lines.append("S%s E%s | %s" % (row.get("season"), row.get("episode"), row.get("title") or "-"))
             lines.append("Position %ss / %ss" % (row.get("position_seconds", 0), row.get("duration_seconds", 0)))
     xbmcgui.Dialog().textviewer("Kodi Home - Playback Diagnostics", "\n".join(lines))
+    _finish()
+
+
+def _integration_diagnostics():
+    """Show the complete TMDb Helper, Umbrella and Trakt handoff on screen."""
+    home = xbmcgui.Window(10000)
+    lines = [
+        "TMDb / Umbrella integration",
+        "",
+        "Player installer: " + (home.getProperty("KodiHome.TMDbUmbrellaPlayer") or "not ready"),
+        "Trakt scrobbler: " + (home.getProperty("KodiHome.TraktScrobbler") or "not checked"),
+    ]
+    if xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        helper = xbmcaddon.Addon("plugin.video.themoviedb.helper")
+        lines.extend([
+            "Movie player: " + (helper.getSetting("default_player_movies") or "not set"),
+            "Episode player: " + (helper.getSetting("default_player_episodes") or "not set"),
+            "Watched provider: " + (helper.getSetting("sync_provider_watched") or "not set"),
+            "Watchlist provider: " + (helper.getSetting("sync_provider_watchlist") or "not set"),
+            "Scrobble provider: " + (helper.getSetting("sync_provider_scrobbling") or "not set"),
+        ])
+    else:
+        lines.append("TMDb Helper: not installed")
+    if xbmc.getCondVisibility("System.HasAddon(plugin.video.umbrella)"):
+        umbrella = xbmcaddon.Addon("plugin.video.umbrella")
+        lines.extend([
+            "Umbrella progress source: " + (umbrella.getSetting("scrobble.source") or "0 (local)"),
+            "Umbrella Trakt watched writes: " + (umbrella.getSetting("trakt.markwatched") or "false"),
+        ])
+    else:
+        lines.append("Umbrella: not installed")
+    xbmcgui.Dialog().textviewer("Kodi Home - TMDb / Umbrella", "\n".join(lines))
+    _finish()
+
+
+def _authorize_trakt():
+    provider_id = "script.module.tmdbhelper.sync.trakt"
+    if not xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
+        _notify("TMDbHelper Trakt provider is not installed")
+        _finish()
+        return
+    xbmc.executebuiltin("RunScript(%s,action=authenticate)" % provider_id)
+    xbmcgui.Window(10000).setProperty("KodiHome.TraktScrobbler", "authorizing")
+    _notify("Complete Trakt authorisation, then restart Kodi")
     _finish()
 
 
@@ -3734,6 +3782,10 @@ def main():
         _refresh_feed_cache(params)
     elif action == "playback_diagnostics":
         _playback_diagnostics()
+    elif action == "integration_diagnostics":
+        _integration_diagnostics()
+    elif action == "authorize_trakt":
+        _authorize_trakt()
     elif action == "diagnostics":
         _diagnostics()
     elif action == "on_deck":

@@ -1,8 +1,21 @@
+import json
 import pathlib
 import unittest
 
 
 class ProviderBoundaryTests(unittest.TestCase):
+    def test_direct_tmdb_widgets_default_to_bundled_umbrella_player(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        service = (root / "addon/service.py").read_text(encoding="utf-8")
+        player_path = root / "addon/resources/tmdb-players/umbrella.kodihome.json"
+        player = json.loads(player_path.read_text(encoding="utf-8"))
+        self.assertEqual(player["plugin"], "plugin.video.umbrella")
+        self.assertIn("plugin://plugin.video.umbrella/", player["play_movie"])
+        self.assertIn("plugin://plugin.video.umbrella/", player["play_episode"])
+        self.assertIn('"default_player_movies",\n                      "umbrella.kodihome.json play_movie"', service)
+        self.assertIn('"default_player_episodes",\n                      "umbrella.kodihome.json play_episode"', service)
+        self.assertIn("KodiHome.TMDbUmbrellaPlayer", service)
+
     def test_on_deck_uses_tmdb_helper_discovery_and_local_resume(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")

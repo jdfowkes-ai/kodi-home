@@ -12,6 +12,14 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
         self.assertIn('action == "continue_watching":\n        action = "on_deck"', source)
 
+    def test_on_deck_prefers_exact_provider_identity_for_local_resume(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("from resources.lib.kodihome import LocalStore, stable_item_key", source)
+        self.assertIn('index.setdefault(("item-key", item_key), row)', source)
+        self.assertIn("exact_key = stable_item_key(identity)", source)
+        self.assertIn('match_info["uniqueid"] = row.get("uniqueid") or {}', source)
+
     def test_on_deck_empty_success_clears_stale_cache_but_total_failure_does_not(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")

@@ -2857,12 +2857,16 @@ def _emit_tmdb_row(row, marker="KodiHome.TMDbWidget"):
 
     # The TMDb Helper list owns discovery and metadata. Kodi Home remains the
     # authority only when it has a durable resume row for this exact item.
+    # Keep series and catalogue folders browsable. Recursively bridge their
+    # TMDb Helper targets so every nested playable row inherits this handoff.
+    if folder and target.startswith(TMDB_HELPER_BASE):
+        target = _url(action="tmdb_widget", target=target)
+
     match_info = dict(info)
     match_info["uniqueid"] = row.get("uniqueid") or {}
     local = _matching_local_row(match_info)
-    if local and local.get("state") == "in_progress":
+    if not folder and local and local.get("state") == "in_progress":
         target = _url(action="play_local", key=local["item_key"], next="0")
-        folder = False
     _video_item(title, target, info, art=art, folder=folder,
                 properties={marker: "true"})
 

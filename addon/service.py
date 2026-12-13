@@ -537,7 +537,20 @@ def _install_tmdb_umbrella_player():
                       "umbrella.kodihome.json play_movie")
     helper.setSetting("default_player_episodes",
                       "umbrella.kodihome.json play_episode")
-    xbmcgui.Window(10000).setProperty("KodiHome.TMDbUmbrellaPlayer", "ready")
+    # TMDb Helper owns Trakt-derived lists and is the sole remote scrobbler.
+    helper.setSetting("sync_provider_watched", "trakt")
+    helper.setSetting("sync_provider_watchlist", "trakt")
+    helper.setSetting("sync_provider_scrobbling", '["trakt"]')
+
+    # Umbrella remains the resolver/player but does not send a second copy of
+    # progress or watched status to Trakt.
+    umbrella = xbmcaddon.Addon("plugin.video.umbrella")
+    umbrella.setSetting("scrobble.source", "0")
+    umbrella.setSetting("scrobble", "Local")
+    umbrella.setSetting("trakt.markwatched", "false")
+    home = xbmcgui.Window(10000)
+    home.setProperty("KodiHome.TMDbUmbrellaPlayer", "ready")
+    home.setProperty("KodiHome.TraktScrobbler", "tmdbhelper")
     return True
 
 

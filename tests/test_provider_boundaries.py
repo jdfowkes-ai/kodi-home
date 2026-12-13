@@ -12,6 +12,16 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
         self.assertIn('action == "continue_watching":\n        action = "on_deck"', source)
 
+    def test_all_tmdb_widget_sources_use_shared_resume_and_umbrella_bridge(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn('bridged_target = _url(action="tmdb_widget", target=target)', source)
+        self.assertIn("def _tmdb_widget(params):", source)
+        self.assertIn("def _emit_tmdb_row(row, marker=", source)
+        self.assertIn('elif action == "tmdb_widget":', source)
+        self.assertIn('target.startswith(TMDB_HELPER_BASE)', source)
+        self.assertIn('target = _url(action="play_local", key=local["item_key"]', source)
+
     def test_on_deck_prefers_exact_provider_identity_for_local_resume(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
             encoding="utf-8")

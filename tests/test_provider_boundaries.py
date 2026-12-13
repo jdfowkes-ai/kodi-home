@@ -4,6 +4,17 @@ import unittest
 
 
 class ProviderBoundaryTests(unittest.TestCase):
+    def test_tmdb_umbrella_setup_is_visible_and_trakt_can_be_authorised(self):
+        source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _integration_diagnostics():", source)
+        self.assertIn("TMDb / Umbrella Diagnostics", source)
+        self.assertIn("def _authorize_trakt():", source)
+        self.assertIn("RunScript(%s,action=authenticate)", source)
+        self.assertIn("Authorise Trakt for TMDb Helper", source)
+        self.assertIn('elif action == "integration_diagnostics":', source)
+        self.assertIn('elif action == "authorize_trakt":', source)
+
     def test_direct_tmdb_widgets_default_to_bundled_umbrella_player(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         service = (root / "addon/service.py").read_text(encoding="utf-8")

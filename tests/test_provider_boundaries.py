@@ -12,6 +12,13 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("def _authorize_trakt():", source)
         self.assertIn("RunScript(%s,action=authenticate)", source)
         self.assertIn("Authorise Trakt for TMDb Helper", source)
+        self.assertIn("Kodi Home will update automatically", source)
+        service = (pathlib.Path(__file__).resolve().parents[1] / "addon/service.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _update_trakt_status(home=None):", service)
+        self.assertIn("next_trakt_status_check = time.monotonic() + 5", service)
+        self.assertIn('current_trakt == "tmdbhelper"', service)
+        self.assertIn("action=refresh_on_deck_cache", service)
         self.assertIn('elif action == "integration_diagnostics":', source)
         self.assertIn('elif action == "authorize_trakt":', source)
 

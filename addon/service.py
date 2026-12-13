@@ -505,11 +505,52 @@ def _install_favourites_node():
             handle.write(payload)
 
 
+def _install_tmdb_umbrella_player():
+    """Make Umbrella the default player for every direct TMDb Helper widget."""
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
+        return False
+    if not xbmc.getCondVisibility("System.HasAddon(plugin.video.umbrella)"):
+        return False
+
+    source = xbmcvfs.translatePath(os.path.join(
+        ADDON.getAddonInfo("path"), "resources", "tmdb-players",
+        "umbrella.kodihome.json"))
+    player_dir = xbmcvfs.translatePath(
+        "special://profile/addon_data/plugin.video.themoviedb.helper/players")
+    target = os.path.join(player_dir, "umbrella.kodihome.json")
+    os.makedirs(player_dir, exist_ok=True)
+
+    with open(source, "rb") as handle:
+        expected = handle.read()
+    current = b""
+    try:
+        with open(target, "rb") as handle:
+            current = handle.read()
+    except OSError:
+        pass
+    if current != expected:
+        with open(target, "wb") as handle:
+            handle.write(expected)
+
+    helper = xbmcaddon.Addon("plugin.video.themoviedb.helper")
+    helper.setSetting("default_player_movies",
+                      "umbrella.kodihome.json play_movie")
+    helper.setSetting("default_player_episodes",
+                      "umbrella.kodihome.json play_episode")
+    xbmcgui.Window(10000).setProperty("KodiHome.TMDbUmbrellaPlayer", "ready")
+    return True
+
+
 def main():
     home = xbmcgui.Window(10000)
     home.setProperty("KodiHome.ServiceLaunch", str(time.time()))
     home.setProperty("KodiHome.DiagnosticHeartbeat", str(int(time.time())))
     xbmc.log("Kodi Home: background service started", xbmc.LOGINFO)
+    try:
+        _install_tmdb_umbrella_player()
+    except Exception as exc:
+        xbmc.log("%s: TMDb Helper Umbrella player installation failed: %s" %
+                 (LOG_PREFIX, exc), xbmc.LOGWARNING)
     try:
         _install_favourites_node()
     except Exception as exc:

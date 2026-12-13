@@ -16,7 +16,7 @@ When an exact On Deck item has a durable Kodi Home checkpoint, its target is cha
 
 ## Manual widget rebuild
 
-`plugin://plugin.video.kodihome/?action=tmdb_helper_sources` exposes stable shortcuts for On Deck, Watchlist, History, popular and trending lists. Existing Apps data and the local playback database are not migrated or deleted.
+`plugin://plugin.video.kodihome/?action=tmdb_helper_sources` exposes stable shortcuts for On Deck, Watchlist, History, popular and trending lists. Every exposed TMDb Helper source is routed through the shared `tmdb_widget` bridge. The bridge applies an exact Kodi Home checkpoint when one exists; otherwise it preserves TMDb Helper's original playable target so the configured Umbrella player resolves playback. New sources added to this catalogue inherit the same behaviour automatically. Existing Apps data and the local playback database are not migrated or deleted.
 
 ## Release gate
 

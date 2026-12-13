@@ -20,7 +20,11 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('"sync_provider_scrobbling", \'["trakt"]\'', service)
         self.assertIn('"scrobble.source", "0"', service)
         self.assertIn('"trakt.markwatched", "false"', service)
-        self.assertIn('"KodiHome.TraktScrobbler", "tmdbhelper"', service)
+        addon_xml = (root / "addon/addon.xml").read_text(encoding="utf-8")
+        self.assertIn('addon="script.module.tmdbhelper.sync.trakt" version="1.3.7"', addon_xml)
+        self.assertIn('"authorization_required"', service)
+        self.assertIn('"provider_missing"', service)
+        self.assertIn('provider.getSetting("token")', service)
 
     def test_on_deck_uses_tmdb_helper_discovery_and_local_resume(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(

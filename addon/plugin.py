@@ -2724,8 +2724,36 @@ def _tmdb_helper_sources():
         ("Trending series", _tmdb_helper_path(info="trending_week", tmdb_type="tv")),
     )
     for label, target in sources:
-        _folder(label, target)
+        if label == "On Deck":
+            bridged_target = target
+        else:
+            bridged_target = _url(action="tmdb_widget", target=target)
+        _folder(label, bridged_target)
     _finish()
+
+
+def _tmdb_widget(params):
+    """Bridge any TMDb Helper widget through exact local resume and Umbrella playback."""
+    target = str((params or {}).get("target") or "").strip()
+    if not target.startswith(TMDB_HELPER_BASE):
+        _notify("Invalid TMDb Helper widget source")
+        _finish()
+        return
+    properties = [
+        "title", "thumbnail", "art", "plot", "year", "genre", "rating",
+        "runtime", "season", "episode", "showtitle", "playcount", "mpaa",
+        "uniqueid",
+    ]
+    try:
+        rows = _rpc("Files.GetDirectory", {
+            "directory": target, "media": "video", "properties": properties,
+        }).get("files", [])
+    except Exception as exc:
+        xbmc.log("Kodi Home: TMDb widget bridge failed: %s" % exc, xbmc.LOGWARNING)
+        rows = []
+    for row in rows:
+        _emit_tmdb_row(dict(row))
+    _finish("videos")
 
 
 def _on_deck_cache_file():
@@ -2805,7 +2833,8 @@ def _read_on_deck_cache():
     return None, None
 
 
-def _emit_on_deck_row(row):
+def _emit_tmdb_row(row, marker="KodiHome.TMDbWidget"):
+    """Emit a TMDb Helper row with shared exact-resume and playback routing."""
     title = str(row.get("title") or row.get("label") or "Untitled").strip()
     target = str(row.get("file") or "").strip()
     if not target:
@@ -2835,7 +2864,7 @@ def _emit_on_deck_row(row):
         target = _url(action="play_local", key=local["item_key"], next="0")
         folder = False
     _video_item(title, target, info, art=art, folder=folder,
-                properties={"KodiHome.OnDeck": "true"})
+                properties={marker: "true"})
 
 
 def _refresh_on_deck_cache():
@@ -2867,7 +2896,7 @@ def _on_deck(params=None):
         xbmc.executebuiltin("AlarmClock(KodiHomeOnDeckRefresh,RunPlugin(%s),00:08,silent)" %
                             _url(action="refresh_on_deck_cache"))
     for row in rows or []:
-        _emit_on_deck_row(row)
+        _emit_tmdb_row(row, "KodiHome.OnDeck")
     _perf("on_deck", started, source=source, rows=len(rows or []))
     _finish("videos")
 
@@ -3709,6 +3738,8 @@ def main():
         _refresh_on_deck_cache()
     elif action == "tmdb_helper_sources":
         _tmdb_helper_sources()
+    elif action == "tmdb_widget":
+        _tmdb_widget(params)
     elif action == "local_continue_watching":
         _continue_watching()
     elif action == "browse_series":

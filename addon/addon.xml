@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Native widget loading and performance telemetry release. -->
-<!-- Validated with the 0.5.174 build audit. -->
+<!-- TMDb Helper On Deck and universal Umbrella playback release candidate. -->
+<!-- Validated by the 0.5.175 branch build; publication requires Shield testing. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
        version="0.5.175"
@@ -28,7 +28,7 @@
     </extension>
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">TMDb Helper On Deck, Umbrella playback and Shield apps</summary>
-        <description lang="en_GB">Independent local playback progress and resume, next episodes, Browse Series, manually managed Watchlist, NVIDIA Shield app groups, Kodi Favourites, artwork and configurable live feeds. Playback never changes Watchlist entries.</description>
+        <description lang="en_GB">TMDb Helper provides On Deck, Trakt watchlists, history and catalogue widgets; Umbrella resolves playback everywhere; Kodi Home preserves exact local resume checkpoints, Shield apps, Kodi Favourites and branded launcher artwork.</description>
         <platform>all</platform>
     </extension>
 </addon>

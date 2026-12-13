@@ -15,6 +15,12 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('"default_player_movies",\n                      "umbrella.kodihome.json play_movie"', service)
         self.assertIn('"default_player_episodes",\n                      "umbrella.kodihome.json play_episode"', service)
         self.assertIn("KodiHome.TMDbUmbrellaPlayer", service)
+        self.assertIn('"sync_provider_watched", "trakt"', service)
+        self.assertIn('"sync_provider_watchlist", "trakt"', service)
+        self.assertIn('"sync_provider_scrobbling", \'["trakt"]\'', service)
+        self.assertIn('"scrobble.source", "0"', service)
+        self.assertIn('"trakt.markwatched", "false"', service)
+        self.assertIn('"KodiHome.TraktScrobbler", "tmdbhelper"', service)
 
     def test_on_deck_uses_tmdb_helper_discovery_and_local_resume(self):
         source = (pathlib.Path(__file__).resolve().parents[1] / "addon/plugin.py").read_text(

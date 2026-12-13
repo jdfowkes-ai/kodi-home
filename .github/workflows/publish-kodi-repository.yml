@@ -47,6 +47,21 @@ jobs:
       - name: Install SVG conversion dependency
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
 
+      - name: Validate Python syntax without creating bytecode
+        run: |
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for root in ("addon", "scripts", "tools"):
+              for path in Path(root).rglob("*.py"):
+                  ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+          PY
+
+      - name: Run complete Kodi Home tests
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -m unittest discover -s tests -v
+
       - name: Apply the Kodi Home skin overlay
         run: python3 tools/apply_skin_overlay.py upstream/skin.arctic.fuse.3
 

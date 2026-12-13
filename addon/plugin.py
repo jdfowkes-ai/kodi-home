@@ -2741,7 +2741,7 @@ def _authorize_trakt():
         return
     xbmc.executebuiltin("RunScript(%s,action=authenticate)" % provider_id)
     xbmcgui.Window(10000).setProperty("KodiHome.TraktScrobbler", "authorizing")
-    _notify("Complete Trakt authorisation, then restart Kodi")
+    _notify("Complete Trakt authorisation; Kodi Home will update automatically")
     _finish()
 
 

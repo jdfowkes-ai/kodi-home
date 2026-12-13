@@ -505,6 +505,21 @@ def _install_favourites_node():
             handle.write(payload)
 
 
+def _update_trakt_status(home=None):
+    """Refresh the non-sensitive Trakt readiness property after authorisation."""
+    home = home or xbmcgui.Window(10000)
+    provider_id = "script.module.tmdbhelper.sync.trakt"
+    if not xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
+        status = "provider_missing"
+    else:
+        provider = xbmcaddon.Addon(provider_id)
+        status = "tmdbhelper" if str(provider.getSetting("token") or "").strip() \
+            else "authorization_required"
+    previous = home.getProperty("KodiHome.TraktScrobbler")
+    home.setProperty("KodiHome.TraktScrobbler", status)
+    return previous, status
+
+
 def _install_tmdb_umbrella_player():
     """Make Umbrella the default player for every direct TMDb Helper widget."""
     if not xbmc.getCondVisibility("System.HasAddon(plugin.video.themoviedb.helper)"):
@@ -546,12 +561,9 @@ def _install_tmdb_umbrella_player():
         helper.setSetting("sync_provider_watched", "trakt")
         helper.setSetting("sync_provider_watchlist", "trakt")
         helper.setSetting("sync_provider_scrobbling", '["trakt"]')
-        provider = xbmcaddon.Addon(provider_id)
-        token = str(provider.getSetting("token") or "").strip()
-        home.setProperty("KodiHome.TraktScrobbler",
-                         "tmdbhelper" if token else "authorization_required")
+        _update_trakt_status(home)
     else:
-        home.setProperty("KodiHome.TraktScrobbler", "provider_missing")
+        _update_trakt_status(home)
 
     # Umbrella remains the resolver/player but does not send a second copy of
     # progress or watched status to Trakt.
@@ -611,6 +623,7 @@ def main():
     pending_resets = {}
     previous_widget = None
     next_version_check = time.monotonic() + 10
+    next_trakt_status_check = time.monotonic() + 5
     diagnostic_focus = []
     diagnostic_rows = {}
     diagnostic_alternatives = {}
@@ -619,6 +632,13 @@ def main():
     while not monitor.waitForAbort(0.5):
         playback_engine.tick()
         perf_now = time.monotonic()
+        if perf_now >= next_trakt_status_check:
+            next_trakt_status_check = perf_now + 30
+            previous_trakt, current_trakt = _update_trakt_status(home)
+            if current_trakt == "tmdbhelper" and previous_trakt != current_trakt:
+                xbmc.executebuiltin(
+                    "RunPlugin(plugin://plugin.video.kodihome/?action=refresh_on_deck_cache)")
+                xbmc.executebuiltin("Container.Refresh")
         if (perf_now >= next_perf_log and
                 xbmc.getCondVisibility("System.GetBool(debug.showloginfo)")):
             next_perf_log = perf_now + 15

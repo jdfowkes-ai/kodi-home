@@ -55,7 +55,7 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn("def _home_context():", service)
         self.assertIn("def _install_home_context_keymap():", service)
         self.assertIn("action=launch_app", service)
-        self.assertIn("def _launch_app(", source)
+        self.assertIn('action == "launch_app"', source)
 
     def test_favourites_and_back_to_stop_are_retained(self):
         service = (ROOT / "addon/service.py").read_text(encoding="utf-8")

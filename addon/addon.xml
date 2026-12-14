@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- TMDb Helper On Deck and universal Umbrella playback release candidate. -->
-<!-- Validated by the 0.5.175 branch build; publication requires Shield testing. -->
+<!-- Lightweight Shield recovery build. -->
+<!-- TMDb Helper/Trakt owns progress; Kodi Home playback sampling is disabled. -->
 <addon id="plugin.video.kodihome"
        name="Kodi Home"
-       version="0.5.175"
+       version="0.5.176"
        provider-name="jdfowkes-ai">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
@@ -27,8 +27,8 @@
         </menu>
     </extension>
     <extension point="xbmc.addon.metadata">
-        <summary lang="en_GB">TMDb Helper On Deck, Umbrella playback and Shield apps</summary>
-        <description lang="en_GB">TMDb Helper provides On Deck, Trakt watchlists, history and catalogue widgets; Umbrella resolves playback everywhere; Kodi Home preserves exact local resume checkpoints, Shield apps, Kodi Favourites and branded launcher artwork.</description>
+        <summary lang="en_GB">Lightweight TMDb Helper playback and Shield apps</summary>
+        <description lang="en_GB">Recovery build: TMDb Helper and Trakt exclusively own progress and resume; Umbrella resolves playback; Kodi Home retains Shield apps, Kodi Favourites and launcher artwork without playback sampling or background widget scanning.</description>
         <platform>all</platform>
     </extension>
 </addon>

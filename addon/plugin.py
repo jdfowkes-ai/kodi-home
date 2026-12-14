@@ -2781,7 +2781,7 @@ def _tmdb_helper_sources():
 
 
 def _tmdb_widget(params):
-    """Bridge any TMDb Helper widget through exact local resume and Umbrella playback."""
+    """Render a TMDb Helper widget while preserving its native playback targets."""
     target = str((params or {}).get("target") or "").strip()
     if not target.startswith(TMDB_HELPER_BASE):
         _notify("Invalid TMDb Helper widget source")
@@ -2882,7 +2882,7 @@ def _read_on_deck_cache():
 
 
 def _emit_tmdb_row(row, marker="KodiHome.TMDbWidget"):
-    """Emit a TMDb Helper row with shared exact-resume and playback routing."""
+    """Emit a TMDb Helper row without overriding its playback or resume target."""
     title = str(row.get("title") or row.get("label") or "Untitled").strip()
     target = str(row.get("file") or "").strip()
     if not target:
@@ -2903,18 +2903,11 @@ def _emit_tmdb_row(row, marker="KodiHome.TMDbWidget"):
     if row.get("thumbnail") and not art.get("thumb"):
         art["thumb"] = row["thumbnail"]
 
-    # The TMDb Helper list owns discovery and metadata. Kodi Home remains the
-    # authority only when it has a durable resume row for this exact item.
-    # Keep series and catalogue folders browsable. Recursively bridge their
-    # TMDb Helper targets so every nested playable row inherits this handoff.
+    # TMDb Helper owns discovery, playback hand-off and resume state in the
+    # lightweight recovery profile. Nested TMDb folders remain bridged only so
+    # their metadata is rendered consistently; playable targets are untouched.
     if folder and target.startswith(TMDB_HELPER_BASE):
         target = _url(action="tmdb_widget", target=target)
-
-    match_info = dict(info)
-    match_info["uniqueid"] = row.get("uniqueid") or {}
-    local = _matching_local_row(match_info)
-    if not folder and local and local.get("state") == "in_progress":
-        target = _url(action="play_local", key=local["item_key"], next="0")
     _video_item(title, target, info, art=art, folder=folder,
                 properties={marker: "true"})
 

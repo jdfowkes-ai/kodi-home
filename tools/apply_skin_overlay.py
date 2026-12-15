@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASE_VERSION = "3.4.18"
 CUSTOM_ADDON_ID = "skin.arctic.fuse.3.kodihome"
 CUSTOM_ADDON_NAME = "Arctic Fuse 3 Kodi Home"
-CUSTOM_ADDON_VERSION = "0.5.123"
+CUSTOM_ADDON_VERSION = "0.5.124"
 OVERLAY_FILES = (
     Path("1080i/Includes_Info.xml"),
     Path("shortcuts/skinvariables-startup.json"),
@@ -239,6 +239,72 @@ def apply_app_widget_tile_overlay(skin_root: Path) -> None:
                         <texture colordiffuse="FFFFFFFF">common/white.png</texture>
                     </control>
                     <include content="Object_ProgressLine">''', 1)
+    updated = source[:start] + block + source[end:]
+    ET.fromstring(updated)
+    layouts_file.write_text(updated, encoding="utf-8")
+
+
+def apply_app_landscape_tile_overlay(skin_root: Path) -> None:
+    """Apply the same centred app branding when the Home row uses Landscape."""
+    layouts_file = skin_root / "1080i/Includes_Layouts.xml"
+    source = layouts_file.read_text(encoding="utf-8")
+    start_marker = '    <include name="Layout_Landscape">'
+    end_marker = '    <include name="Layout_Flyer">'
+    start = source.find(start_marker)
+    end = source.find(end_marker, start + len(start_marker))
+    if start < 0 or end < 0:
+        raise RuntimeError("Could not locate the Arctic Fuse landscape layout")
+    block = source[start:end]
+    if "KodiHome.AppLandscapeTile" in block:
+        raise RuntimeError("Landscape app layout already patched")
+
+    rectangle = '                <include content="Object_Layout_Image_Rectangle" condition="'
+    block = block.replace(
+        rectangle,
+        '                <include content="Object_Layout_Image_Rectangle" condition="!String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true) + ',
+        2,
+    )
+    clearlogo_visible = '<visible>[String.IsEqual($PARAM[listitem].DBType,movie) | String.IsEqual($PARAM[listitem].DBType,tvshow)]'
+    block = block.replace(
+        clearlogo_visible,
+        '<visible>!String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true) + [String.IsEqual($PARAM[listitem].DBType,movie) | String.IsEqual($PARAM[listitem].DBType,tvshow)]',
+        1,
+    )
+    progress = '                <include content="Object_ProgressLine">'
+    app_logo = '''                <control type="group">
+                    <visible>String.IsEqual($PARAM[listitem].Property(KodiHome.AppTile),true)</visible>
+                    <description>KodiHome.AppLandscapeTile</description>
+                    <width>$PARAM[item_w]</width>
+                    <height>$PARAM[item_h]</height>
+                    <control type="image">
+                        <texture colordiffuse="10303030">$PARAM[diffuse]</texture>
+                    </control>
+                    <control type="image">
+                        <width>76%</width>
+                        <height>62%</height>
+                        <centerleft>50%</centerleft>
+                        <centertop>50%</centertop>
+                        <aspectratio align="center" aligny="center">keep</aspectratio>
+                        <texture>$INFO[$PARAM[listitem].Art(clearlogo)]</texture>
+                        <visible>!String.IsEmpty($PARAM[listitem].Art(clearlogo))</visible>
+                    </control>
+                    <control type="label">
+                        <width>85%</width>
+                        <height>80%</height>
+                        <centerleft>50%</centerleft>
+                        <centertop>50%</centertop>
+                        <align>center</align>
+                        <aligny>center</aligny>
+                        <font>font_main_bold</font>
+                        <textcolor>FFFFFFFF</textcolor>
+                        <label>$INFO[$PARAM[listitem].Label]</label>
+                        <visible>String.IsEmpty($PARAM[listitem].Art(clearlogo))</visible>
+                    </control>
+                </control>
+'''
+    if progress not in block:
+        raise RuntimeError("Could not locate landscape progress layer")
+    block = block.replace(progress, app_logo + progress, 1)
     updated = source[:start] + block + source[end:]
     ET.fromstring(updated)
     layouts_file.write_text(updated, encoding="utf-8")
@@ -952,6 +1018,7 @@ def apply_overlay(skin_root: Path) -> None:
     apply_launcher_context_overlay(skin_root)
     apply_app_tile_overlay(skin_root)
     apply_app_widget_tile_overlay(skin_root)
+    apply_app_landscape_tile_overlay(skin_root)
     apply_kodi_favourites_refresh_overlay(skin_root)
     apply_keep_changes_focus_overlay(skin_root)
     apply_app_background_overlay(skin_root)

@@ -1036,13 +1036,16 @@ APP_BRAND_PACKAGES = {
     "com.paramountplus": "paramountplus",
     "com.stremio.one": "stremio",
     "com.android.vending": "googleplaystore",
-    "com.nvidia.geforcenow": "geforcenow"
+    "com.nvidia.geforcenow": "geforcenow",
+    "com.microsoft.xcloud": "xboxcloudgaming",
+    "com.microsoft.xboxone.smartglass": "xbox",
+    "com.microsoft.xbox": "xbox"
 }
 
 APP_CLEARLOGO_FILES = {
-    "xbox": "xbox.png",
-    "xboxcloudgaming": "xbox.png",
-    "xboxgamepass": "xbox.png",
+    "xbox": "xbox.svg",
+    "xboxcloudgaming": "xbox.svg",
+    "xboxgamepass": "xbox.svg",
     "stremio": "stremio.svg",
     "googleplaystore": "google-play-store.svg",
     "playstore": "google-play-store.svg",
@@ -1107,7 +1110,10 @@ def _default_app_clearlogo(app):
 
 
 def _app_clearlogo(app):
-    """Use valid custom artwork except for a stale Paramount+ bundled-logo path."""
+    """Use one approved, consistently sized brand logo for every known app."""
+    approved = _default_app_clearlogo(app)
+    if approved:
+        return approved
     custom_path = str(app.get("clearlogo_path") or "").strip()
     title_key = re.sub(r"[^a-z0-9]+", "", str(app.get("title") or "").casefold())
     if custom_path:

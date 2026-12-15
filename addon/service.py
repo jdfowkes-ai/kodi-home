@@ -1,8 +1,7 @@
 """Kodi Home lightweight background service.
 
 Recovery profile: Apps/keymaps and TMDb Helper -> Umbrella configuration only.
-Playback progress, watched state and resume are owned exclusively by TMDb Helper's
-Trakt sync provider. This service deliberately performs no playback sampling,
+Playback progress is written to Trakt by Umbrella and read back by TMDb Helper. This service deliberately performs no playback sampling,
 widget scanning, artwork indexing or automatic container refreshes.
 """
 
@@ -154,15 +153,19 @@ def _install_tmdb_umbrella_player():
 
     provider_id = "script.module.tmdbhelper.sync.trakt"
     if xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
+        # TMDb Helper reads Trakt history, watchlists and playback positions.
+        # Umbrella is the sole playback writer because it retains the resolved
+        # movie/episode identity throughout source selection and playback.
         helper.setSetting("sync_provider_watched", "trakt")
         helper.setSetting("sync_provider_watchlist", "trakt")
-        helper.setSetting("sync_provider_scrobbling", '["trakt"]')
+        helper.setSetting("sync_provider_scrobbling", "")
 
-    # Umbrella resolves streams but must not send a competing Trakt checkpoint.
     umbrella = xbmcaddon.Addon("plugin.video.umbrella")
-    umbrella.setSetting("scrobble.source", "0")
-    umbrella.setSetting("scrobble", "Local")
-    umbrella.setSetting("trakt.markwatched", "false")
+    umbrella.setSetting("scrobble.source", "1")
+    umbrella.setSetting("scrobble", "Trakt")
+    umbrella.setSetting("trakt.scrobble", "true")
+    umbrella.setSetting("resume.source", "1")
+    umbrella.setSetting("trakt.markwatched", "true")
 
     home = xbmcgui.Window(10000)
     home.setProperty("KodiHome.TMDbUmbrellaPlayer", "ready")

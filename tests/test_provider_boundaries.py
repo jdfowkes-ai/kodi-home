@@ -19,13 +19,16 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertNotIn("_refresh_app_artwork_cache", service)
         self.assertNotIn("KodiHome.ProgressSlot.", service)
 
-    def test_tmdb_helper_is_the_only_progress_owner(self):
+    def test_umbrella_is_the_only_playback_writer(self):
         service = (ROOT / "addon/service.py").read_text(encoding="utf-8")
         self.assertIn('"sync_provider_watched", "trakt"', service)
         self.assertIn('"sync_provider_watchlist", "trakt"', service)
-        self.assertIn('"sync_provider_scrobbling", \'["trakt"]\'', service)
-        self.assertIn('"scrobble.source", "0"', service)
-        self.assertIn('"trakt.markwatched", "false"', service)
+        self.assertIn('"sync_provider_scrobbling", ""', service)
+        self.assertIn('"scrobble.source", "1"', service)
+        self.assertIn('"scrobble", "Trakt"', service)
+        self.assertIn('"trakt.scrobble", "true"', service)
+        self.assertIn('"resume.source", "1"', service)
+        self.assertIn('"trakt.markwatched", "true"', service)
         self.assertNotIn("save_playback(", service)
         self.assertNotIn("seekTime(", service)
 
@@ -72,12 +75,27 @@ class ProviderBoundaryTests(unittest.TestCase):
             self.assertTrue((ROOT / "addon/resources/app-logos/normalized-v7" /
                              filename).is_file())
 
+    def test_recognised_apps_ignore_stale_custom_artwork(self):
+        source = (ROOT / "addon/plugin.py").read_text(encoding="utf-8")
+        block = source[source.index("def _app_clearlogo"):source.index("def _app_art")]
+        self.assertIn("approved = _default_app_clearlogo(app)", block)
+        self.assertIn("if approved:", block)
+        self.assertTrue((ROOT / "addon/resources/app-logos/xbox.svg").is_file())
+
+    def test_app_logos_use_one_centred_layout_box(self):
+        overlay = (ROOT / "tools/apply_skin_overlay.py").read_text(encoding="utf-8")
+        self.assertIn("<width>76%</width>", overlay)
+        self.assertIn("<height>62%</height>", overlay)
+        self.assertIn('aspectratio align="center" aligny="center"', overlay)
+        self.assertNotIn("<width>46%</width>", overlay)
+        self.assertNotIn("<height>25%</height>", overlay)
+
     def test_recovery_version_and_dependencies(self):
         addon_xml = (ROOT / "addon/addon.xml").read_text(encoding="utf-8")
-        self.assertIn('version="0.5.176"', addon_xml)
+        self.assertIn('version="0.5.177"', addon_xml)
         self.assertIn('addon="plugin.video.themoviedb.helper"', addon_xml)
         self.assertIn('addon="script.module.tmdbhelper.sync.trakt"', addon_xml)
-        self.assertIn("exclusively own progress and resume", addon_xml)
+        self.assertIn("Umbrella writes playback progress to Trakt", addon_xml)
 
 
 if __name__ == "__main__":

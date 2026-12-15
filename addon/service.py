@@ -1,7 +1,7 @@
 """Kodi Home lightweight background service.
 
 Recovery profile: Apps/keymaps and TMDb Helper -> Umbrella configuration only.
-Playback progress is written to Trakt by Umbrella and read back by TMDb Helper. This service deliberately performs no playback sampling,
+TMDb Helper owns Trakt progress; an event-only monitor restores resolved-stream identity. This service deliberately performs no playback sampling,
 widget scanning, artwork indexing or automatic container refreshes.
 """
 
@@ -19,6 +19,61 @@ import xbmcvfs
 
 ADDON = xbmcaddon.Addon("plugin.video.kodihome")
 LOG_PREFIX = "Kodi Home"
+
+
+class _TMDbPlaybackIdentity(xbmc.Player):
+    """Restore the movie/episode identity lost when Umbrella resolves a stream."""
+
+    def onPlayBackStarted(self):
+        self._stamp_identity()
+
+    def onAVStarted(self):
+        self._stamp_identity()
+
+    def _stamp_identity(self):
+        if not self.isPlayingVideo():
+            return
+        try:
+            from tmdbhelper.lib.player.action.playerstring import read_playerstring
+            identity = read_playerstring() or {}
+            tmdb_type = str(identity.get("tmdb_type") or "").lower()
+            season = identity.get("season")
+            episode = identity.get("episode")
+            media_type = "episode" if tmdb_type in ("tv", "season", "episode") and season is not None and episode is not None else "movie" if tmdb_type == "movie" else ""
+            if not media_type:
+                return
+
+            tag = self.getVideoInfoTag()
+            tag.setMediaType(media_type)
+            unique_ids = {}
+            try:
+                unique_ids.update(tag.getUniqueIDs() or {})
+            except Exception:
+                pass
+            tmdb_id = str(identity.get("tmdb_id") or "").strip()
+            imdb_id = str(identity.get("imdb_id") or "").strip()
+            tvdb_id = str(identity.get("tvdb_id") or "").strip()
+            if media_type == "episode":
+                if tmdb_id:
+                    unique_ids["tvshow.tmdb"] = tmdb_id
+                tag.setSeason(int(season))
+                tag.setEpisode(int(episode))
+                show = identity.get("tvshowtitle") or identity.get("showname")
+                if show:
+                    tag.setTvShowTitle(str(show))
+            elif tmdb_id:
+                unique_ids["tmdb"] = tmdb_id
+            if imdb_id:
+                unique_ids["imdb"] = imdb_id
+            if tvdb_id:
+                unique_ids["tvdb"] = tvdb_id
+            if unique_ids:
+                tag.setUniqueIDs(unique_ids, "tmdb" if media_type == "movie" and tmdb_id else "")
+            xbmc.log("%s: restored TMDb playback identity type=%s tmdb=%s" %
+                     (LOG_PREFIX, media_type, tmdb_id), xbmc.LOGINFO)
+        except Exception as exc:
+            xbmc.log("%s: playback identity restore failed: %s" %
+                     (LOG_PREFIX, exc), xbmc.LOGWARNING)
 
 
 def _home_context():
@@ -153,19 +208,18 @@ def _install_tmdb_umbrella_player():
 
     provider_id = "script.module.tmdbhelper.sync.trakt"
     if xbmc.getCondVisibility("System.HasAddon(%s)" % provider_id):
-        # TMDb Helper reads Trakt history, watchlists and playback positions.
-        # Umbrella is the sole playback writer because it retains the resolved
-        # movie/episode identity throughout source selection and playback.
+        # TMDb Helper owns the authorised Trakt account and playback writes.
+        # The event-only identity monitor above restores metadata that Umbrella
+        # can drop while resolving the final stream.
         helper.setSetting("sync_provider_watched", "trakt")
         helper.setSetting("sync_provider_watchlist", "trakt")
-        helper.setSetting("sync_provider_scrobbling", "")
+        helper.setSetting("sync_provider_scrobbling", '["trakt"]')
 
+    # Prevent a second scrobbler if Umbrella is separately authorised.
     umbrella = xbmcaddon.Addon("plugin.video.umbrella")
-    umbrella.setSetting("scrobble.source", "1")
-    umbrella.setSetting("scrobble", "Trakt")
-    umbrella.setSetting("trakt.scrobble", "true")
-    umbrella.setSetting("resume.source", "1")
-    umbrella.setSetting("trakt.markwatched", "true")
+    umbrella.setSetting("scrobble.source", "0")
+    umbrella.setSetting("scrobble", "Local")
+    umbrella.setSetting("trakt.markwatched", "false")
 
     home = xbmcgui.Window(10000)
     home.setProperty("KodiHome.TMDbUmbrellaPlayer", "ready")
@@ -195,6 +249,7 @@ def main():
             xbmc.log("%s: %s failed: %s" % (LOG_PREFIX, label, exc),
                      xbmc.LOGWARNING)
 
+    identity_player = _TMDbPlaybackIdentity()
     monitor = xbmc.Monitor()
     next_status = 0.0
     while not monitor.waitForAbort(5.0):

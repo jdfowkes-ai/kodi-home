@@ -19,16 +19,17 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertNotIn("_refresh_app_artwork_cache", service)
         self.assertNotIn("KodiHome.ProgressSlot.", service)
 
-    def test_umbrella_is_the_only_playback_writer(self):
+    def test_tmdb_helper_is_the_authorised_playback_writer(self):
         service = (ROOT / "addon/service.py").read_text(encoding="utf-8")
         self.assertIn('"sync_provider_watched", "trakt"', service)
         self.assertIn('"sync_provider_watchlist", "trakt"', service)
-        self.assertIn('"sync_provider_scrobbling", ""', service)
-        self.assertIn('"scrobble.source", "1"', service)
-        self.assertIn('"scrobble", "Trakt"', service)
-        self.assertIn('"trakt.scrobble", "true"', service)
-        self.assertIn('"resume.source", "1"', service)
-        self.assertIn('"trakt.markwatched", "true"', service)
+        self.assertIn('"sync_provider_scrobbling", \'["trakt"]\'', service)
+        self.assertIn('"scrobble.source", "0"', service)
+        self.assertIn('"scrobble", "Local"', service)
+        self.assertIn('"trakt.markwatched", "false"', service)
+        self.assertIn("class _TMDbPlaybackIdentity", service)
+        self.assertIn("tag.setMediaType(media_type)", service)
+        self.assertIn("tag.setUniqueIDs(unique_ids", service)
         self.assertNotIn("save_playback(", service)
         self.assertNotIn("seekTime(", service)
 
@@ -89,13 +90,15 @@ class ProviderBoundaryTests(unittest.TestCase):
         self.assertIn('aspectratio align="center" aligny="center"', overlay)
         self.assertNotIn("<width>46%</width>", overlay)
         self.assertNotIn("<height>25%</height>", overlay)
+        self.assertIn("def apply_app_landscape_tile_overlay", overlay)
+        self.assertIn("KodiHome.AppLandscapeTile", overlay)
 
     def test_recovery_version_and_dependencies(self):
         addon_xml = (ROOT / "addon/addon.xml").read_text(encoding="utf-8")
-        self.assertIn('version="0.5.177"', addon_xml)
+        self.assertIn('version="0.5.178"', addon_xml)
         self.assertIn('addon="plugin.video.themoviedb.helper"', addon_xml)
         self.assertIn('addon="script.module.tmdbhelper.sync.trakt"', addon_xml)
-        self.assertIn("Umbrella writes playback progress to Trakt", addon_xml)
+        self.assertIn("TMDb Helper writes and reads Trakt resume state", addon_xml)
 
 
 if __name__ == "__main__":
